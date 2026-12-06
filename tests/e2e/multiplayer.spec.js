@@ -106,6 +106,16 @@ test('三位玩家：建立房間 → 邀請連結加入 → 準備 → 開始 �
   await expect(reloader.page.locator('.g-table .flip.up')).toHaveCount(1);
   await expect(host.page.locator('.opp .dot.on')).toHaveCount(2);
 
+  // 叫別人的最小牌：被叫的人看到自己那張吐司往上跳，並寫著是誰叫的
+  await current.page.locator('.opp').first().locator('.pick .btn').first().click();
+  await expect.poll(async () => {
+    let n = 0;
+    for (const o of others) n += await o.page.locator('.hand-card.called .edge-tag.called', { hasText: '叫了' }).count();
+    return n;
+  }).toBe(1);
+  await expect(current.page.locator('.hand-card.called')).toHaveCount(0);
+  await expect(current.page.locator('.opp .pick .btn.has-picked')).toHaveCount(1);
+
   await host.page.screenshot({ path: `test-results/screens/online-${testInfo.project.name}.png`, fullPage: true });
   for (const p of all) await p.ctx.close();
 });

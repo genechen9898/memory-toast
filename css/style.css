@@ -970,3 +970,22 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
 /* 非房主：翻牌展示時間反灰 */
 .field.locked select { opacity: .55; cursor: not-allowed; background: #EEE6D6; }
 .lock-note { margin-left: 4px; font-size: .78rem; color: var(--muted); font-weight: 400; }
+
+/* =====================================================================
+   我的牌被叫到：往上跳、發黃光，上方標示誰叫的
+   ===================================================================== */
+.hand-card.called { transform: translateY(-16px); z-index: 3; transition: transform .25s cubic-bezier(.3, 1.6, .5, 1); }
+.hand-card.called .card { filter: drop-shadow(0 0 7px rgba(233, 169, 58, .95)) drop-shadow(0 0 2px #B97A2B); }
+.edge-tag.called { background: #B97A2B; color: #FFF8EA; z-index: 4; }
+@media (max-width: 719px) {
+  .hand-card.called { transform: translateY(-12px); }
+  .edge-tag.called { font-size: .58rem; padding: 0 5px; }
+}
+@media (prefers-reduced-motion: reduce) { .hand-card.called { transition: none; } }
+
+/* 自己的手牌：沒公開時是金黃吐司背面＋數字；被叫或公開時變白吐司 */
+.card.own .toast-face-detail { display: none; }
+.card.own .num { color: #5A3412; text-shadow: 0 1px 0 rgba(255, 246, 220, .8); }
+.card.own.v7 .num { color: #B5501A; }
+.hand-card .card.own { filter: drop-shadow(0 3px 3px rgba(120, 70, 20, .14)); }
+.hand-card.clickable .card.own { filter: drop-shadow(0 0 6px var(--glow)) drop-shadow(0 0 2px var(--glow)); }

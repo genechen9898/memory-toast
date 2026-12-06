@@ -2,7 +2,7 @@
  * 畫面、卡牌插畫與動畫。
  * 安全：所有使用者輸入（暱稱、房間名稱）一律以 textContent 寫入，不使用 innerHTML。
  */
-import { play } from './audio.js?v=55e99d4795';
+import { play } from './audio.js?v=cdfb6e7fa7';
 
 // ---------------------------------------------------------------------------
 // DOM 小工具
@@ -103,6 +103,11 @@ export function cardFace(value, extra = '') {
 }
 
 /** 卡牌背面：金黃吐司＋笑臉 */
+/** 自己的手牌（還沒公開）：金黃色吐司背面，只有自己看得到數字 */
+export function cardOwn(value, extra = '') {
+  return h('div', { class: `card back own v${value} ${extra}`, 'aria-label': `數字 ${value}` }, toastArt('back'), h('span', { class: 'num' }, value));
+}
+
 export function cardBack(extra = '') {
   return h('div', { class: `card back ${extra}`, 'aria-label': '未公開的牌' }, toastArt('back'));
 }
@@ -519,8 +524,13 @@ function renderProgress(pub, showing, nameOf, me) {
   return h('section', { class: `g-progress ${showing ? showing.type : ''}`, 'aria-label': '本回合配對進度' }, made || h('div', { class: 'prog-cards' }, slots));
 }
 
-function renderMyHand(model, { myTurn, animateKeys, myTrios = [] }, actions) {
+function renderMyHand(model, { myTurn, showing, animateKeys, myTrios = [] }, actions) {
   const { pub, hand, me } = model;
+  // 本回合被叫到的我的牌：往上跳，並標示是誰叫的（結果展示期間也保持）
+  const calledBy = new Map();
+  const actor = showing ? showing.playerId : pub.turn?.playerId;
+  const actorName = actor === me ? null : model.people?.[actor]?.nickname || '玩家';
+  for (const r of (showing ? showing.revealed : pub.turn?.revealed) || []) if (r.source.type === 'hand' && r.source.playerId === me) calledBy.set(r.source.index, actorName);
   const cards = hand?.cards || [];
   const hidden = cards.filter((c) => !c.revealed);
   const minId = hidden[0]?.cardId;
@@ -542,20 +552,23 @@ function renderMyHand(model, { myTurn, animateKeys, myTrios = [] }, actions) {
     const isEdge = c.cardId === minId || c.cardId === maxId;
     const which = c.cardId === minId ? 'min' : 'max';
     const clickable = swapping || (myTurn && isEdge && !c.revealed);
-    const label = swapping ? `把 ${c.value} 交給隊友` : c.revealed ? `${c.value}（已公開）` : isEdge ? `公開我的${which === 'min' ? '最小' : '最大'}牌 ${c.value}` : `${c.value}`;
+    const called = calledBy.has(c.index);
+    const callTag = called ? (calledBy.get(c.index) ? `${calledBy.get(c.index)}叫了` : '你翻開') : null;
+    const label = (swapping ? `把 ${c.value} 交給隊友` : c.revealed ? `${c.value}（已公開）` : isEdge ? `公開我的${which === 'min' ? '最小' : '最大'}牌 ${c.value}` : `${c.value}`) + (callTag ? `（${callTag}）` : '');
     row.append(
       h(
         'button',
         {
-          class: `hand-card ${c.revealed ? 'revealed' : ''} ${isEdge && !c.revealed ? 'edge' : ''} ${clickable ? 'clickable' : ''} ${animateKeys.has(`h${me}:${c.index}`) ? 'pop' : ''}`,
+          class: `hand-card ${called ? 'called' : ''} ${c.revealed ? 'revealed' : ''} ${isEdge && !c.revealed ? 'edge' : ''} ${clickable ? 'clickable' : ''} ${animateKeys.has(`h${me}:${c.index}`) ? 'pop' : ''}`,
           disabled: !clickable,
           'aria-label': label,
           dataset: { value: c.value },
           onclick: () => (swapping ? actions.swap(c.cardId) : actions.reveal({ actionType: 'revealHand', targetId: me, which })),
         },
-        cardFace(c.value),
-        isEdge && !c.revealed && !swapping ? h('span', { class: 'edge-tag' }, which === 'min' ? '最小' : '最大') : null,
-        c.revealed ? h('span', { class: 'edge-tag pub' }, '已公開') : null,
+        called || c.revealed ? cardFace(c.value) : cardOwn(c.value),
+        callTag ? h('span', { class: 'edge-tag called' }, callTag) : null,
+        !callTag && isEdge && !c.revealed && !swapping ? h('span', { class: 'edge-tag' }, which === 'min' ? '最小' : '最大') : null,
+        !callTag && c.revealed ? h('span', { class: 'edge-tag pub' }, '已公開') : null,
       ),
     );
   });

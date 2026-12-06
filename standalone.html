@@ -986,6 +986,25 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
 .field.locked select { opacity: .55; cursor: not-allowed; background: #EEE6D6; }
 .lock-note { margin-left: 4px; font-size: .78rem; color: var(--muted); font-weight: 400; }
 
+/* =====================================================================
+   我的牌被叫到：往上跳、發黃光，上方標示誰叫的
+   ===================================================================== */
+.hand-card.called { transform: translateY(-16px); z-index: 3; transition: transform .25s cubic-bezier(.3, 1.6, .5, 1); }
+.hand-card.called .card { filter: drop-shadow(0 0 7px rgba(233, 169, 58, .95)) drop-shadow(0 0 2px #B97A2B); }
+.edge-tag.called { background: #B97A2B; color: #FFF8EA; z-index: 4; }
+@media (max-width: 719px) {
+  .hand-card.called { transform: translateY(-12px); }
+  .edge-tag.called { font-size: .58rem; padding: 0 5px; }
+}
+@media (prefers-reduced-motion: reduce) { .hand-card.called { transition: none; } }
+
+/* 自己的手牌：沒公開時是金黃吐司背面＋數字；被叫或公開時變白吐司 */
+.card.own .toast-face-detail { display: none; }
+.card.own .num { color: #5A3412; text-shadow: 0 1px 0 rgba(255, 246, 220, .8); }
+.card.own.v7 .num { color: #B5501A; }
+.hand-card .card.own { filter: drop-shadow(0 3px 3px rgba(120, 70, 20, .14)); }
+.hand-card.clickable .card.own { filter: drop-shadow(0 0 6px var(--glow)) drop-shadow(0 0 2px var(--glow)); }
+
 </style>
 </head>
 <body>
@@ -1225,6 +1244,9 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
       toastArt("face"),
       h("span", { class: "num" }, value)
     );
+  }
+  function cardOwn(value, extra = "") {
+    return h("div", { class: `card back own v${value} ${extra}`, "aria-label": `\u6578\u5B57 ${value}` }, toastArt("back"), h("span", { class: "num" }, value));
   }
   function cardBack(extra = "") {
     return h("div", { class: `card back ${extra}`, "aria-label": "\u672A\u516C\u958B\u7684\u724C" }, toastArt("back"));
@@ -1578,8 +1600,12 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
     const made = showing?.type === "success" && list.length === 3 ? h("div", { class: "made-sandwich", role: "status" }, trioChip(list[0].value), h("span", {}, `${nameOf(showing.playerId)} \u505A\u51FA\u4E86 ${list[0].value} \u865F\u4E09\u660E\u6CBB\uFF01`)) : null;
     return h("section", { class: `g-progress ${showing ? showing.type : ""}`, "aria-label": "\u672C\u56DE\u5408\u914D\u5C0D\u9032\u5EA6" }, made || h("div", { class: "prog-cards" }, slots));
   }
-  function renderMyHand(model, { myTurn, animateKeys, myTrios = [] }, actions) {
+  function renderMyHand(model, { myTurn, showing, animateKeys, myTrios = [] }, actions) {
     const { pub, hand, me } = model;
+    const calledBy = /* @__PURE__ */ new Map();
+    const actor = showing ? showing.playerId : pub.turn?.playerId;
+    const actorName = actor === me ? null : model.people?.[actor]?.nickname || "\u73A9\u5BB6";
+    for (const r of (showing ? showing.revealed : pub.turn?.revealed) || []) if (r.source.type === "hand" && r.source.playerId === me) calledBy.set(r.source.index, actorName);
     const cards = hand?.cards || [];
     const hidden = cards.filter((c) => !c.revealed);
     const minId = hidden[0]?.cardId;
@@ -1601,20 +1627,23 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
       const isEdge = c.cardId === minId || c.cardId === maxId;
       const which = c.cardId === minId ? "min" : "max";
       const clickable = swapping || myTurn && isEdge && !c.revealed;
-      const label = swapping ? `\u628A ${c.value} \u4EA4\u7D66\u968A\u53CB` : c.revealed ? `${c.value}\uFF08\u5DF2\u516C\u958B\uFF09` : isEdge ? `\u516C\u958B\u6211\u7684${which === "min" ? "\u6700\u5C0F" : "\u6700\u5927"}\u724C ${c.value}` : `${c.value}`;
+      const called = calledBy.has(c.index);
+      const callTag = called ? calledBy.get(c.index) ? `${calledBy.get(c.index)}\u53EB\u4E86` : "\u4F60\u7FFB\u958B" : null;
+      const label = (swapping ? `\u628A ${c.value} \u4EA4\u7D66\u968A\u53CB` : c.revealed ? `${c.value}\uFF08\u5DF2\u516C\u958B\uFF09` : isEdge ? `\u516C\u958B\u6211\u7684${which === "min" ? "\u6700\u5C0F" : "\u6700\u5927"}\u724C ${c.value}` : `${c.value}`) + (callTag ? `\uFF08${callTag}\uFF09` : "");
       row.append(
         h(
           "button",
           {
-            class: `hand-card ${c.revealed ? "revealed" : ""} ${isEdge && !c.revealed ? "edge" : ""} ${clickable ? "clickable" : ""} ${animateKeys.has(`h${me}:${c.index}`) ? "pop" : ""}`,
+            class: `hand-card ${called ? "called" : ""} ${c.revealed ? "revealed" : ""} ${isEdge && !c.revealed ? "edge" : ""} ${clickable ? "clickable" : ""} ${animateKeys.has(`h${me}:${c.index}`) ? "pop" : ""}`,
             disabled: !clickable,
             "aria-label": label,
             dataset: { value: c.value },
             onclick: () => swapping ? actions.swap(c.cardId) : actions.reveal({ actionType: "revealHand", targetId: me, which })
           },
-          cardFace(c.value),
-          isEdge && !c.revealed && !swapping ? h("span", { class: "edge-tag" }, which === "min" ? "\u6700\u5C0F" : "\u6700\u5927") : null,
-          c.revealed ? h("span", { class: "edge-tag pub" }, "\u5DF2\u516C\u958B") : null
+          called || c.revealed ? cardFace(c.value) : cardOwn(c.value),
+          callTag ? h("span", { class: "edge-tag called" }, callTag) : null,
+          !callTag && isEdge && !c.revealed && !swapping ? h("span", { class: "edge-tag" }, which === "min" ? "\u6700\u5C0F" : "\u6700\u5927") : null,
+          !callTag && c.revealed ? h("span", { class: "edge-tag pub" }, "\u5DF2\u516C\u958B") : null
         )
       );
     });
