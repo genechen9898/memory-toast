@@ -1,0 +1,14 @@
+scratch-*.log
+node_modules/
+functions/node_modules/
+test-results/
+playwright-report/
+*-debug.log
+.firebase/
+
+# Cloudflare / 機密
+.wrangler/
+.dev.vars
+*service-account*.json
+*-firebase-adminsdk-*.json
+scratch-*/

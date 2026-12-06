@@ -1,0 +1,20 @@
+# Cloudflare Workers 設定（免費方案即可）
+name = "memory-toast-api"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+# 每日 20:00 UTC（台灣 04:00）清除過期房間
+[triggers]
+crons = ["0 20 * * *"]
+
+[vars]
+# 部署前請改成你的 Firebase 專案與 GitHub Pages 網址（README 有步驟）
+FIREBASE_PROJECT_ID = "memory-toast-763ce"
+DATABASE_URL = "https://memory-toast-763ce-default-rtdb.asia-southeast1.firebasedatabase.app"
+ALLOWED_ORIGINS = "https://genechen9898.github.io"
+ROOM_RETENTION_DAYS = "7"
+HOST_GRACE_MS = "60000"
+
+# 加密 Secret（不要寫在這裡）：
+#   npx wrangler secret put FIREBASE_SERVICE_ACCOUNT   ← 貼上服務帳戶 JSON 內容

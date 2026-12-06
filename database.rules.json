@@ -1,0 +1,58 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "rooms": {
+      ".indexOn": ["expiresAt"],
+      "$roomId": {
+        ".read": "auth != null && root.child('players').child($roomId).child(auth.uid).exists()",
+        ".write": false
+      }
+    },
+    "players": {
+      "$roomId": {
+        ".read": "auth != null && data.child(auth.uid).exists()",
+        ".write": false
+      }
+    },
+    "presence": {
+      "$roomId": {
+        ".read": "auth != null && root.child('players').child($roomId).child(auth.uid).exists()",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && root.child('players').child($roomId).child($uid).exists()",
+          ".validate": "newData.hasChildren(['online', 'lastChanged'])",
+          "online": { ".validate": "newData.isBoolean()" },
+          "lastChanged": { ".validate": "newData.val() === now || (newData.isNumber() && newData.val() <= now + 60000)" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
+    "publicGameState": {
+      "$roomId": {
+        ".read": "auth != null && root.child('players').child($roomId).child(auth.uid).exists()",
+        ".write": false
+      }
+    },
+    "privateHands": {
+      "$roomId": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid && root.child('players').child($roomId).child($uid).exists()",
+          ".write": false
+        }
+      }
+    },
+    "gameResults": {
+      "$roomId": {
+        ".read": "auth != null && root.child('players').child($roomId).child(auth.uid).exists()",
+        ".write": false
+      }
+    },
+    "serverGameState": { ".read": false, ".write": false },
+    "gameActions": { ".read": false, ".write": false },
+    "gameSaves": { ".read": false, ".write": false },
+    "serverSecrets": { ".read": false, ".write": false },
+    "recoveryCodes": { ".read": false, ".write": false },
+    "rateLimits": { ".read": false, ".write": false }
+  }
+}

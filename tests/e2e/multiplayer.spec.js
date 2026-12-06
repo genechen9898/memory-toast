@@ -1,0 +1,124 @@
+// 多人連線端對端測試：多個獨立的瀏覽器 Context 代表不同玩家（不同匿名身分、不同 LocalStorage）
+import { test, expect } from '@playwright/test';
+import { newPlayer, noHorizontalOverflow } from './helpers.js';
+
+test('三位玩家：建立房間 → 邀請連結加入 → 準備 → 開始 → 即時同步翻牌 → 重新整理恢復座位', async ({ browser }, testInfo) => {
+  const host = await newPlayer(browser, testInfo);
+  const p2 = await newPlayer(browser, testInfo);
+  const p3 = await newPlayer(browser, testInfo);
+  const all = [host, p2, p3];
+
+  // 房主建立房間
+  await host.page.goto('/');
+  await host.page.locator('#nickname').fill('房主小明');
+  await host.page.locator('#btn-create').click();
+  await host.page.locator('#room-name').fill('測試房');
+  await host.page.locator('#max-players').selectOption('3');
+  await host.page.locator('#reveal-ms').selectOption('1500');
+  await host.page.locator('#btn-create-submit').click();
+  const codeEl = host.page.locator('#room-code-display');
+  await expect(codeEl).toHaveText(/^\d{6}$/);
+  const code = await codeEl.innerText();
+  const invite = await host.page.locator('.invite-url').inputValue();
+  expect(invite).toContain(`?room=${code}`);
+  await expect(host.page.locator('#btn-start')).toBeDisabled();
+
+  // 其他玩家用邀請連結加入（只需輸入暱稱）
+  for (const [i, p] of [p2, p3].entries()) {
+    await p.page.goto(`/?room=${code}`);
+    await expect(p.page.getByRole('heading', { name: `受邀加入房間 ${code}` })).toBeVisible();
+    await p.page.locator('#nickname').fill(`玩家${i + 2}`);
+    await p.page.locator('#btn-join').click();
+    await expect(p.page.locator('#room-code-display')).toHaveText(code);
+  }
+  await expect(host.page.locator('.player')).toHaveCount(3);
+  await expect(host.page.locator('.player .dot.on')).toHaveCount(3);
+  await expect(host.page.locator('#btn-start')).toHaveText(/等待 2 位玩家準備/);
+  await p2.page.locator('#btn-ready').click();
+  await p3.page.locator('#btn-ready').click();
+  await expect(host.page.locator('#btn-start')).toBeEnabled();
+  await noHorizontalOverflow(host.page);
+  await host.page.locator('#btn-start').click();
+
+  // 每位玩家都進入遊戲，且只看得到自己的 9 張手牌
+  for (const p of all) {
+    await expect(p.page.locator('.g-table .slot')).toHaveCount(9);
+    await expect(p.page.locator('.hand-card')).toHaveCount(9);
+    await expect(p.page.locator('.opp')).toHaveCount(2);
+    await expect(p.page.locator('.opp .mini-hand .card.face')).toHaveCount(0);
+    await noHorizontalOverflow(p.page);
+  }
+  // 頁面 HTML 不包含其他玩家的手牌數值：比對每位玩家看到的「自己手牌」與他人頁面的 DOM
+  const hands = await Promise.all(all.map((p) => p.page.locator('.hand-card').evaluateAll((els) => els.map((e) => e.dataset.value).join(','))));
+  for (const p of all) {
+    const html = await p.page.locator('.g-players').innerHTML();
+    expect(html).not.toMatch(/data-value/);
+  }
+  expect(hands.every((h) => h.split(',').length === 9)).toBe(true);
+
+  // 找出目前回合的玩家
+  let current = null;
+  await expect.poll(async () => {
+    for (const p of all) if (await p.page.locator('.g-turn.mine').count()) current = p;
+    return !!current;
+  }).toBe(true);
+  const others = all.filter((p) => p !== current);
+  for (const o of others) {
+    await expect(o.page.locator('.g-table .slot.clickable')).toHaveCount(0);
+    await expect(o.page.locator('.pick .btn:enabled')).toHaveCount(0);
+  }
+
+  // 連點兩次同一張牌：只翻開一張（重複點擊防護）
+  const slot = current.page.locator('.g-table .slot.clickable').first();
+  await slot.dblclick();
+  for (const p of all) await expect(p.page.locator('.g-table .flip.up')).toHaveCount(1);
+  const revealedValue = await current.page.locator('.g-table .flip.up .flip-front .num').innerText();
+  for (const o of others) await expect(o.page.locator('.g-table .flip.up .flip-front .num')).toHaveText(revealedValue);
+
+  // 其中一位玩家重新整理頁面 → 自動回到原座位與遊戲進度
+  const reloader = others[0];
+  const before = await reloader.page.locator('.hand-card').evaluateAll((els) => els.map((e) => e.dataset.value).join(','));
+  await reloader.page.reload();
+  await expect(reloader.page.locator('.hand-card')).toHaveCount(9);
+  const after = await reloader.page.locator('.hand-card').evaluateAll((els) => els.map((e) => e.dataset.value).join(','));
+  expect(after).toBe(before);
+  await expect(reloader.page.locator('.g-table .flip.up')).toHaveCount(1);
+  await expect(host.page.locator('.opp .dot.on')).toHaveCount(2);
+
+  await host.page.screenshot({ path: `test-results/screens/online-${testInfo.project.name}.png`, fullPage: true });
+  for (const p of all) await p.ctx.close();
+});
+
+test('房主暫停／恢復；遊戲開始後新玩家無法加入', async ({ browser }, testInfo) => {
+  const ps = [];
+  for (let i = 0; i < 3; i++) ps.push(await newPlayer(browser, testInfo));
+  const [host, a, b] = ps;
+  await host.page.goto('/');
+  await host.page.locator('#nickname').fill('主持人');
+  await host.page.locator('#btn-create').click();
+  await host.page.locator('#max-players').selectOption('4');
+  await host.page.locator('#btn-create-submit').click();
+  const code = await host.page.locator('#room-code-display').innerText();
+  for (const [i, p] of [a, b].entries()) {
+    await p.page.goto(`/?room=${code}`);
+    await p.page.locator('#nickname').fill(`P${i}`);
+    await p.page.locator('#btn-join').click();
+    await p.page.locator('#btn-ready').click();
+  }
+  await expect(host.page.locator('#btn-start')).toBeEnabled();
+  await host.page.locator('#btn-start').click();
+  await expect(a.page.locator('.g-table')).toBeVisible();
+  await host.page.locator('[data-menu="pause"]').click();
+  await expect(a.page.locator('.pause-card')).toContainText('房主暫停了遊戲');
+  await expect(a.page.locator('.g-table .slot.clickable')).toHaveCount(0);
+  await host.page.locator('[data-menu="resume"]').click();
+  await expect(a.page.locator('.pause-card')).toHaveCount(0);
+
+  const late = await newPlayer(browser, testInfo);
+  await late.page.goto(`/?room=${code}`);
+  await late.page.locator('#nickname').fill('遲到的人');
+  await late.page.locator('#btn-join').click();
+  await expect(late.page.locator('.toast.error')).toContainText('遊戲進行中');
+  await expect(late.page.locator('.g-table')).toHaveCount(0);
+  for (const p of [...ps, late]) await p.ctx.close();
+});
