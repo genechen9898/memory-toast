@@ -1,14 +1,14 @@
 /**
  * 主程式：畫面切換、多人連線流程、單機練習。
  */
-import * as Store from './storage.js?v=cdfb6e7fa7';
-import { installAudioUnlock, setSoundEnabled, play } from './audio.js?v=cdfb6e7fa7';
-import { h, toast, modal, confirmDialog, createGameView, rulesContent, avatarOf } from './ui.js?v=cdfb6e7fa7';
-import { renderHome, renderCreate, renderWaiting, renderOfflineSetup, settingsForm } from './room.js?v=cdfb6e7fa7';
-import { connect, isConfigured, newActionId } from './multiplayer.js?v=cdfb6e7fa7';
-import { getFirebaseSetup } from './firebase-config.js?v=cdfb6e7fa7';
-import { createLocalGame } from './local-game.js?v=cdfb6e7fa7';
-import { REVEAL_CHOICES, snapRevealMs } from './game-engine.js?v=cdfb6e7fa7';
+import * as Store from './storage.js?v=25d745cbf2';
+import { installAudioUnlock, setSoundEnabled, play } from './audio.js?v=25d745cbf2';
+import { h, toast, modal, confirmDialog, createGameView, rulesContent, avatarOf } from './ui.js?v=25d745cbf2';
+import { renderHome, renderCreate, renderWaiting, renderOfflineSetup, settingsForm } from './room.js?v=25d745cbf2';
+import { connect, isConfigured, newActionId } from './multiplayer.js?v=25d745cbf2';
+import { getFirebaseSetup } from './firebase-config.js?v=25d745cbf2';
+import { createLocalGame } from './local-game.js?v=25d745cbf2';
+import { REVEAL_CHOICES, snapRevealMs } from './game-engine.js?v=25d745cbf2';
 
 const root = document.getElementById('app');
 const app = {
@@ -104,6 +104,9 @@ function showHome() {
 
 function showRules() {
   modal('遊戲規則', rulesContent(), [{ label: '我知道了', value: true, kind: 'primary' }]);
+  // 視窗會把焦點放在「我知道了」而捲到最下面；說明書要從最上面開始看
+  requestAnimationFrame(() => document.querySelector('.modal')?.scrollTo(0, 0));
+  setTimeout(() => document.querySelector('.modal')?.scrollTo(0, 0), 60);
 }
 
 /**

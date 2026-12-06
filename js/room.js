@@ -1,8 +1,8 @@
 /**
  * 房間與大廳畫面：首頁、建立房間、等待室、單機練習設定。
  */
-import { h, AVATARS, avatarOf, cardFace, toast, toastArt } from './ui.js?v=cdfb6e7fa7';
-import * as E from './game-engine.js?v=cdfb6e7fa7';
+import { h, AVATARS, avatarOf, cardFace, toast, toastArt } from './ui.js?v=25d745cbf2';
+import * as E from './game-engine.js?v=25d745cbf2';
 
 export function logo() {
   const el = toastArt('back');

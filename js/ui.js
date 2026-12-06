@@ -2,7 +2,7 @@
  * 畫面、卡牌插畫與動畫。
  * 安全：所有使用者輸入（暱稱、房間名稱）一律以 textContent 寫入，不使用 innerHTML。
  */
-import { play } from './audio.js?v=cdfb6e7fa7';
+import { play } from './audio.js?v=25d745cbf2';
 
 // ---------------------------------------------------------------------------
 // DOM 小工具
@@ -663,10 +663,54 @@ function renderWin(model, actions, nameOf) {
 // 規則說明
 // ---------------------------------------------------------------------------
 
+/**
+ * 畫面小圖示說明（圖文並茂）：直接用遊戲裡的吐司、三明治元件畫，跟實際畫面一模一樣。
+ * 全部是靜態圖示（aria-hidden），文字說明另外寫給螢幕閱讀器。
+ */
+export function uiGuide() {
+  const fig = (cls, ...kids) => h('div', { class: `gd-fig ${cls}`, 'aria-hidden': 'true' }, ...kids);
+  const tag = (text, cls = '') => h('span', { class: `gd-tag ${cls}` }, text);
+  const hc = (card, label, cls = '') => h('span', { class: `gd-hc ${cls}` }, label ? tag(label, cls) : null, card);
+  const item = (figure, title, desc) => h('li', { class: 'gd-item' }, figure, h('div', { class: 'gd-text' }, h('b', {}, title), h('span', {}, desc)));
+  const arrow = () => h('span', { class: 'gd-arrow' }, '→');
+  return h(
+    'section',
+    { class: 'ui-guide', 'aria-label': '畫面小圖示說明' },
+    h('h3', {}, '畫面小圖示說明'),
+    h('p', { class: 'gd-lead' }, '看懂這些小圖示，馬上就能上手！'),
+    h(
+      'ol',
+      { class: 'gd-list' },
+      item(fig('', cardBack(), cardBack()), '金黃吐司', '還沒公開的牌，誰都看不到數字'),
+      item(fig('', cardFace(9), cardFace(4)), '白吐司', '已經翻開，所有人都看得到'),
+      item(fig('', cardOwn(3), cardOwn(8)), '你的手牌', '金黃色帶數字：只有你自己看得到'),
+      item(fig('', hc(cardOwn(5, 'gd-sm'), '最小', 'edge'), hc(cardOwn(7, 'gd-sm')), hc(cardOwn(11, 'gd-sm'), '最大', 'edge')), '最小／最大', '每個人的手牌只能翻最小或最大的那張'),
+      item(fig('called', hc(cardOwn(2, 'gd-sm')), hc(cardFace(12, 'gd-sm'), '小橘叫了', 'call up')), '被叫到了！', '你的牌被翻時會變白、往上跳，並寫出是誰叫的'),
+      item(
+        fig('opp', h('span', { class: 'gd-opp' }, h('span', { class: 'gd-box' }, '最小'), h('span', { class: 'gd-box on' }, cardFace(10, 'pick-mini'), cardFace(10, 'pick-mini')))),
+        '對手框框裡的小吐司',
+        '他被翻出來的牌，連續被叫就並排好幾張',
+      ),
+      item(fig('turn', h('span', { class: 'gd-panel' }, '阿灰'), h('span', { class: 'gd-panel on' }, '小橘')), '土黃色框框', '現在輪到這位玩家；輪到你時，「我的手牌」會變土黃色'),
+      item(
+        fig('pan', h('span', { class: 'gd-pan' }, h('span', { class: 'gd-pan-row' }, cardBack('gd-xs'), cardFace(6, 'gd-xs'), cardBack('gd-xs')), h('span', { class: 'gd-pan-row slots' }, cardFace(6, 'gd-xxs'), h('i', {}, '2'), h('i', {}, '3')))),
+        '烤盤與 1・2・3 格',
+        '烤盤是公牌區；下面三格是這回合翻出的牌',
+      ),
+      item(fig('trio', cardFace(4, 'gd-xs'), cardFace(4, 'gd-xs'), cardFace(4, 'gd-xs'), arrow(), trioChip(4, 'small')), '做出三明治', '同一回合翻出三張一樣的數字，就變成一份三明治'),
+      item(fig('win', trioChip(7, 'small'), h('span', { class: 'gd-crown' }, '👑')), '7 的三明治', '做出數字 7 的三明治，立刻獲勝！'),
+      item(fig('chain', trioChip(2, 'small'), h('span', { class: 'gd-op' }, '＋'), trioChip(9, 'small')), '連鎖三明治', '標準模式：兩份三明治相加或相差 7 就獲勝（例：2＋5、9－2）'),
+      item(fig('fail', cardFace(5, 'gd-xs fail'), cardFace(8, 'gd-xs fail'), arrow(), cardBack('gd-xs'), cardBack('gd-xs')), '配對失敗', '翻到不同數字：展示幾秒後牌放回原位，換下一位'),
+    ),
+  );
+}
+
 export function rulesContent() {
   return h(
     'div',
     { class: 'rules' },
+    uiGuide(),
+    h('h3', { class: 'rules-title' }, '遊戲規則'),
     h('p', {}, '36 張數字牌（1～12 各 3 張）。每回合翻牌，目標是翻出三張相同的數字，組成「三明治」。'),
     h('h3', {}, '每次翻牌可以選擇'),
     h('ul', {}, h('li', {}, '翻開桌面任意一張未公開的牌'), h('li', {}, '要求任一玩家公開「目前最小」或「最大」的手牌'), h('li', {}, '公開自己的最小或最大手牌')),
