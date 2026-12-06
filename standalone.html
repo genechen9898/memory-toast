@@ -814,7 +814,7 @@ input[type=text], select { border: 2px solid var(--line); border-radius: 16px; b
 /* 手機直式：遊戲中整頁固定，不會上下滑動或下拉重新整理 */
 @media (max-width: 719px) {
   html:has(body.in-game) { overflow: hidden; height: 100%; }
-  body.in-game { position: fixed; inset: 0; overflow: hidden; overscroll-behavior: none; touch-action: manipulation; }
+  body.in-game { position: fixed; top: 0; left: 0; right: 0; bottom: auto; height: var(--app-h, 100%); overflow: hidden; overscroll-behavior: none; touch-action: manipulation; }
   body.in-game .app { padding: 0; height: 100%; }
   /* 直接撐滿固定的 body（不用 100dvh）：iOS Chrome 的 dvh 會少算底部工具列，造成下方留白、手牌被選單蓋住 */
   body.in-game .game {
@@ -1574,7 +1574,11 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
       if (pub.status === "paused") view.append(renderPause(model, actions, nameOf));
       if (pub.status === "finished" && pub.winner) view.append(renderWin(model, actions, nameOf));
       root2.replaceChildren(view);
-      document.body.classList.add("in-game");
+      if (!document.body.classList.contains("in-game")) {
+        window.scrollTo(0, 0);
+        syncAppHeight();
+        document.body.classList.add("in-game");
+      }
       prev = pub;
       const nextAt = Math.min(...[showing?.until, locked ? pub.lockedUntil : null, pub.turn?.deadline && pub.status === "playing" ? now + 1e3 : null].filter(Boolean));
       if (Number.isFinite(nextAt)) timer = setTimeout(() => render(model), Math.max(50, nextAt - now + 30));
@@ -1586,6 +1590,14 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
         document.body.classList.remove("in-game");
       }
     };
+  }
+  function syncAppHeight() {
+    document.documentElement.style.setProperty("--app-h", window.innerHeight + "px");
+  }
+  if (typeof window !== "undefined") {
+    window.addEventListener("resize", syncAppHeight);
+    window.addEventListener("orientationchange", () => setTimeout(syncAppHeight, 300));
+    window.visualViewport?.addEventListener("resize", syncAppHeight);
   }
   function srcKey(r) {
     return r.source.type === "table" ? `t${r.source.slot}` : `h${r.source.playerId}:${r.source.index}`;
@@ -1901,7 +1913,7 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
         item(fig("trio", cardFace(4, "gd-xs"), cardFace(4, "gd-xs"), cardFace(4, "gd-xs"), arrow(), trioChip(4, "small")), "\u505A\u51FA\u4E09\u660E\u6CBB", "\u540C\u4E00\u56DE\u5408\u7FFB\u51FA\u4E09\u5F35\u4E00\u6A23\u7684\u6578\u5B57\uFF0C\u5C31\u8B8A\u6210\u4E00\u4EFD\u4E09\u660E\u6CBB"),
         item(fig("win", trioChip(7, "small"), h("span", { class: "gd-crown" }, "\u{1F451}")), "7 \u7684\u4E09\u660E\u6CBB", "\u505A\u51FA\u6578\u5B57 7 \u7684\u4E09\u660E\u6CBB\uFF0C\u7ACB\u523B\u7372\u52DD\uFF01"),
         item(fig("chain", trioChip(2, "small"), h("span", { class: "gd-op" }, "\uFF0B"), trioChip(9, "small")), "\u9023\u9396\u4E09\u660E\u6CBB", "\u6A19\u6E96\u6A21\u5F0F\uFF1A\u5169\u4EFD\u4E09\u660E\u6CBB\u76F8\u52A0\u6216\u76F8\u5DEE 7 \u5C31\u7372\u52DD\uFF08\u4F8B\uFF1A2\uFF0B5\u30019\uFF0D2\uFF09"),
-        item(fig("fail", cardFace(5, "gd-xs fail"), cardFace(8, "gd-xs fail"), arrow(), cardBack("gd-xs"), cardBack("gd-xs")), "\u914D\u5C0D\u5931\u6557", "\u7FFB\u5230\u4E0D\u540C\u6578\u5B57\uFF1A\u5C55\u793A\u5E7E\u79D2\u5F8C\u724C\u653E\u56DE\u539F\u4F4D\uFF0C\u63DB\u4E0B\u4E00\u4F4D")
+        item(fig("fail", cardFace(5, "gd-xs fail"), cardFace(8, "gd-xs fail"), arrow(), cardBack("gd-xs"), cardBack("gd-xs")), "\u914D\u5C0D\u5931\u6557", "\u5169\u5F35\u6578\u5B57\u4E0D\u4E00\u6A23\uFF0C\u724C\u84CB\u56DE\u53BB\uFF0C\u63DB\u4E0B\u4E00\u500B\u4EBA")
       )
     );
   }

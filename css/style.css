@@ -799,7 +799,7 @@ input[type=text], select { border: 2px solid var(--line); border-radius: 16px; b
 /* 手機直式：遊戲中整頁固定，不會上下滑動或下拉重新整理 */
 @media (max-width: 719px) {
   html:has(body.in-game) { overflow: hidden; height: 100%; }
-  body.in-game { position: fixed; inset: 0; overflow: hidden; overscroll-behavior: none; touch-action: manipulation; }
+  body.in-game { position: fixed; top: 0; left: 0; right: 0; bottom: auto; height: var(--app-h, 100%); overflow: hidden; overscroll-behavior: none; touch-action: manipulation; }
   body.in-game .app { padding: 0; height: 100%; }
   /* 直接撐滿固定的 body（不用 100dvh）：iOS Chrome 的 dvh 會少算底部工具列，造成下方留白、手牌被選單蓋住 */
   body.in-game .game {

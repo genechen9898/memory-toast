@@ -1,14 +1,14 @@
 /**
  * 主程式：畫面切換、多人連線流程、單機練習。
  */
-import * as Store from './storage.js?v=ac0266e8f7';
-import { installAudioUnlock, setSoundEnabled, play } from './audio.js?v=ac0266e8f7';
-import { h, toast, modal, confirmDialog, createGameView, rulesContent, avatarOf } from './ui.js?v=ac0266e8f7';
-import { renderHome, renderCreate, renderWaiting, renderOfflineSetup, settingsForm } from './room.js?v=ac0266e8f7';
-import { connect, isConfigured, newActionId } from './multiplayer.js?v=ac0266e8f7';
-import { getFirebaseSetup } from './firebase-config.js?v=ac0266e8f7';
-import { createLocalGame } from './local-game.js?v=ac0266e8f7';
-import { REVEAL_CHOICES, snapRevealMs } from './game-engine.js?v=ac0266e8f7';
+import * as Store from './storage.js?v=5ad8cd3117';
+import { installAudioUnlock, setSoundEnabled, play } from './audio.js?v=5ad8cd3117';
+import { h, toast, modal, confirmDialog, createGameView, rulesContent, avatarOf } from './ui.js?v=5ad8cd3117';
+import { renderHome, renderCreate, renderWaiting, renderOfflineSetup, settingsForm } from './room.js?v=5ad8cd3117';
+import { connect, isConfigured, newActionId } from './multiplayer.js?v=5ad8cd3117';
+import { getFirebaseSetup } from './firebase-config.js?v=5ad8cd3117';
+import { createLocalGame } from './local-game.js?v=5ad8cd3117';
+import { REVEAL_CHOICES, snapRevealMs } from './game-engine.js?v=5ad8cd3117';
 
 const root = document.getElementById('app');
 const app = {

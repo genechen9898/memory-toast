@@ -2,7 +2,7 @@
  * 畫面、卡牌插畫與動畫。
  * 安全：所有使用者輸入（暱稱、房間名稱）一律以 textContent 寫入，不使用 innerHTML。
  */
-import { play } from './audio.js?v=ac0266e8f7';
+import { play } from './audio.js?v=5ad8cd3117';
 
 // ---------------------------------------------------------------------------
 // DOM 小工具
@@ -342,7 +342,12 @@ export function createGameView(root, actions) {
     if (pub.status === 'finished' && pub.winner) view.append(renderWin(model, actions, nameOf));
 
     root.replaceChildren(view);
-    document.body.classList.add('in-game');
+    if (!document.body.classList.contains('in-game')) {
+      // 先捲回最上面再鎖住畫面：iOS Chrome 捲動時收起的工具列才會展開，不會在下方留白
+      window.scrollTo(0, 0);
+      syncAppHeight();
+      document.body.classList.add('in-game');
+    }
     prev = pub;
 
     // 展示時間結束後重新渲染（蓋回卡牌、解除鎖定）
@@ -357,6 +362,19 @@ export function createGameView(root, actions) {
       document.body.classList.remove('in-game');
     },
   };
+}
+
+/**
+ * 遊戲畫面高度 = 瀏覽器實際可見高度（innerHeight）。
+ * iOS Chrome 收起工具列時不一定會更新 100dvh／fixed 的高度，所以用 JS 量，並在大小改變時更新。
+ */
+function syncAppHeight() {
+  document.documentElement.style.setProperty('--app-h', window.innerHeight + 'px');
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('resize', syncAppHeight);
+  window.addEventListener('orientationchange', () => setTimeout(syncAppHeight, 300));
+  window.visualViewport?.addEventListener('resize', syncAppHeight);
 }
 
 function srcKey(r) {
@@ -702,7 +720,7 @@ export function uiGuide() {
       item(fig('trio', cardFace(4, 'gd-xs'), cardFace(4, 'gd-xs'), cardFace(4, 'gd-xs'), arrow(), trioChip(4, 'small')), '做出三明治', '同一回合翻出三張一樣的數字，就變成一份三明治'),
       item(fig('win', trioChip(7, 'small'), h('span', { class: 'gd-crown' }, '👑')), '7 的三明治', '做出數字 7 的三明治，立刻獲勝！'),
       item(fig('chain', trioChip(2, 'small'), h('span', { class: 'gd-op' }, '＋'), trioChip(9, 'small')), '連鎖三明治', '標準模式：兩份三明治相加或相差 7 就獲勝（例：2＋5、9－2）'),
-      item(fig('fail', cardFace(5, 'gd-xs fail'), cardFace(8, 'gd-xs fail'), arrow(), cardBack('gd-xs'), cardBack('gd-xs')), '配對失敗', '翻到不同數字：展示幾秒後牌放回原位，換下一位'),
+      item(fig('fail', cardFace(5, 'gd-xs fail'), cardFace(8, 'gd-xs fail'), arrow(), cardBack('gd-xs'), cardBack('gd-xs')), '配對失敗', '兩張數字不一樣，牌蓋回去，換下一個人'),
     ),
   );
 }
