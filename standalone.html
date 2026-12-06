@@ -702,6 +702,141 @@ input[type=text], select { border: 2px solid var(--line); border-radius: 16px; b
 .made-sandwich .sandwich-num { font-size: 20px; }
 @keyframes sandwichPop { 0% { transform: scale(.3) translateY(20px); opacity: 0; } 60% { transform: scale(1.12); opacity: 1; } 100% { transform: scale(1); } }
 
+/* =====================================================================
+   手機一頁版面：牌桌、本回合、我的手牌在同一個畫面，不用上下滑
+   ===================================================================== */
+.opp-count { font-size: .72rem; font-weight: 900; color: var(--muted); white-space: nowrap; }
+.hand-head { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.hand-trios { display: none; }
+@media (max-width: 719px) {
+  .game {
+    display: flex; flex-direction: column; gap: 6px;
+    min-height: 100vh; min-height: 100dvh; margin: 0 auto;
+    padding: calc(6px + env(safe-area-inset-top, 0px)) 8px 0;
+  }
+  .g-top { min-height: 30px; }
+  .g-room { gap: 4px; }
+  .g-room strong { font-size: .95rem; }
+  .g-top .badge { font-size: .66rem; padding: 2px 8px; }
+  .g-top .icon-btn { width: 32px; height: 32px; min-width: 32px; min-height: 32px; font-size: 1.1rem; }
+
+  /* 對手：精簡小卡（頭像、名字、手牌數、三明治、最小／最大） */
+  .g-players { display: grid; gap: 5px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .g-players.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .g-players.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .opp { display: grid; gap: 3px; padding: 5px 6px 6px; border-radius: 14px; position: relative; min-width: 0; }
+  .opp-head { gap: 3px; }
+  .opp .avatar { font-size: 1rem; }
+  .opp-name { font-size: .76rem; }
+  .opp .tag:not(.team) { display: none; }
+  .opp .tag.team { font-size: .6rem; padding: 0 4px; }
+  .opp .crown { font-size: .7rem; }
+  .opp .mini-hand { display: none; }
+  .opp-foot { display: grid; gap: 3px; }
+  .opp-trios { padding: 0; gap: 2px; min-height: 0; }
+  .opp-trios:has(.muted) { display: none; }
+  .opp-trios .sandwich.small { width: 22px; }
+  .opp-trios .sandwich.small .sandwich-num { font-size: 7.5px; }
+  .pick { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .pick .btn { min-height: 30px; min-width: 0; padding: 0 2px; font-size: .74rem; border-radius: 10px; }
+  .pick .pk-s, .opp-picked .pk-s, .opp-picked .who { display: none; }
+  .opp-picked { margin: 0; padding: 1px 6px; font-size: .68rem; justify-content: center; }
+  .opp-picked b { padding: 0 5px; }
+
+  /* 回合提示 */
+  .g-turn { min-height: 30px; padding: 4px 14px; font-size: .8rem; line-height: 1.3; }
+  .g-turn .timer { font-size: .75rem; }
+
+  /* 桌面：兩排以內 */
+  .g-table { --card-w: min(62px, 17vw); gap: 6px; padding: 2px 0; }
+  .g-table.cards-9 { grid-template-columns: repeat(5, var(--card-w)); }
+  .g-table.cards-8 { grid-template-columns: repeat(4, var(--card-w)); }
+  .g-table.cards-6 { --card-w: min(54px, 14.5vw); grid-template-columns: repeat(6, var(--card-w)); }
+
+  /* 本回合配對進度：縮小 */
+  .g-progress { padding: 0; }
+  .prog-cards { gap: 8px; }
+  .prog-slot { width: 60px; gap: 1px; }
+  .card.prog { --card-w: 40px; }
+  .card.prog.placeholder { border-radius: 12px; border-width: 2px; font-size: .85rem; }
+  .prog-src { font-size: .6rem; line-height: 1.15; }
+  .prog-src.hand { padding: 1px 5px; }
+  .made-sandwich { gap: 2px; padding: 0; font-size: .8rem; }
+  .made-sandwich .sandwich { width: 64px; }
+  .made-sandwich .sandwich-num { font-size: 14px; }
+
+  /* 我的手牌：最多兩排，一定看得到全部 */
+  .g-hand { padding: 6px 8px 8px; }
+  .hand-head { justify-content: space-between; min-height: 26px; }
+  .g-hand h3 { margin: 0; font-size: .85rem; text-align: left; }
+  .g-hand .edge-hint { display: none; }
+  .hand-trios { display: flex; gap: 2px; align-items: center; }
+  .hand-trios .sandwich.small { width: 26px; }
+  .hand-trios .sandwich.small .sandwich-num { font-size: 8px; }
+  .hand-row {
+    display: grid; justify-content: center; gap: 13px 5px; padding-top: 12px;
+    --hc: min(60px, calc((100vw - 40px - (var(--cols) - 1) * 5px) / var(--cols)));
+    grid-template-columns: repeat(var(--cols), var(--hc));
+  }
+  .hand-card { width: var(--hc); min-width: 0; min-height: 0; }
+  .hand-card .card { --card-w: var(--hc); }
+  .edge-tag { top: -11px; font-size: .6rem; padding: 0 6px; }
+  .hand-card.revealed { transform: translateY(-3px); }
+
+  .g-trios { display: none; }
+
+  /* 底部分頁列：較矮，固定在畫面底部 */
+  .g-menu { margin-top: auto; margin-left: -8px; margin-right: -8px; border-radius: 18px 18px 0 0; }
+  .g-menu .btn.tab { min-height: 46px; padding: 3px 4px; font-size: .7rem; }
+  .g-menu .tab-ic { font-size: 1.05rem; }
+}
+@media (max-width: 359px) {
+  .g-players, .g-players.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.opp-count { display: inline-flex; align-items: center; gap: 1px; }
+.opp-count svg { width: 15px; height: 15px; }
+@media (max-width: 719px) {
+  .app:has(> .game) { padding: 0; }
+  .opp-foot { justify-content: stretch; }
+  .pick { width: 100%; margin: 0; }
+  .prog-slot { width: 84px; }
+}
+@media (max-width: 719px) {
+  /* 矮螢幕（iPhone SE 等）：卡牌也依高度縮小 */
+  .g-table { --card-w: min(62px, 17vw, 9vh); }
+  .g-table.cards-6 { --card-w: min(54px, 14.5vw, 9vh); }
+  .hand-row { --hc: min(60px, 9vh, calc((100vw - 40px - (var(--cols) - 1) * 5px) / var(--cols))); }
+  .card.prog { --card-w: min(40px, 6.5vh); }
+  /* 被翻的牌：浮在對手卡片上方的小標籤，不佔高度 */
+  .opp-picked { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); z-index: 3; white-space: nowrap; box-shadow: 0 1px 0 rgba(138, 62, 18, .25); }
+  .g-players { padding-top: 6px; }
+}
+/* 手機直式：遊戲中整頁固定，不會上下滑動或下拉重新整理 */
+@media (max-width: 719px) {
+  html:has(body.in-game) { overflow: hidden; height: 100%; }
+  body.in-game { position: fixed; inset: 0; overflow: hidden; overscroll-behavior: none; touch-action: manipulation; }
+  body.in-game .app { padding: 0; height: 100%; }
+  body.in-game .game {
+    height: 100vh; height: 100dvh; min-height: 0;
+    overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
+  }
+  body.in-game .g-menu { position: sticky; bottom: 0; flex: none; }
+}
+@media (max-width: 719px) {
+  /* 觸控目標維持 44px，手指好按 */
+  .pick .btn { min-height: 44px; }
+  .g-top .icon-btn { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+  .g-top { min-height: 44px; }
+}
+@media (max-width: 719px) and (max-height: 620px) {
+  .g-table { --card-w: min(62px, 17vw, 8.4vh); }
+  .g-table.cards-6 { --card-w: min(54px, 14.5vw, 8.4vh); }
+  .hand-row { --hc: min(60px, 8.4vh, calc((100vw - 40px - (var(--cols) - 1) * 5px) / var(--cols))); row-gap: 11px; }
+  .card.prog { --card-w: 34px; }
+  .g-turn { min-height: 26px; padding: 2px 12px; }
+  .game { gap: 4px; }
+}
+
 </style>
 </head>
 <body>
@@ -1071,7 +1206,7 @@ input[type=text], select { border: 2px solid var(--line); border-radius: 16px; b
       view.append(
         h(
           "section",
-          { class: "g-players", "aria-label": "\u5176\u4ED6\u73A9\u5BB6" },
+          { class: `g-players n${others.length}`, "aria-label": "\u5176\u4ED6\u73A9\u5BB6" },
           others.map((p) => renderOpponent(p, model, { myTurn, showing, animateKeys, nameOf, mateOfMe: meP && p.teamId && p.teamId === meP.teamId }, actions))
         )
       );
@@ -1104,10 +1239,10 @@ input[type=text], select { border: 2px solid var(--line); border-radius: 16px; b
         );
       }
       view.append(renderProgress(pub, showing, nameOf, me));
-      if (meP) view.append(renderMyHand(model, { myTurn, showing, animateKeys }, actions));
+      const myTrios = meP ? pub.trios[pub.teamMode ? meP.teamId : me] || [] : [];
+      if (meP) view.append(renderMyHand(model, { myTurn, showing, animateKeys, myTrios }, actions));
       if (meP) {
-        const unit = pub.teamMode ? meP.teamId : me;
-        const mine = pub.trios[unit] || [];
+        const mine = myTrios;
         view.append(
           h(
             "section",
@@ -1122,11 +1257,18 @@ input[type=text], select { border: 2px solid var(--line); border-radius: 16px; b
       if (pub.status === "paused") view.append(renderPause(model, actions, nameOf));
       if (pub.status === "finished" && pub.winner) view.append(renderWin(model, actions, nameOf));
       root2.replaceChildren(view);
+      document.body.classList.add("in-game");
       prev = pub;
       const nextAt = Math.min(...[showing?.until, locked ? pub.lockedUntil : null, pub.turn?.deadline && pub.status === "playing" ? now + 1e3 : null].filter(Boolean));
       if (Number.isFinite(nextAt)) timer = setTimeout(() => render(model), Math.max(50, nextAt - now + 30));
     }
-    return { render, destroy: () => clearTimeout(timer) };
+    return {
+      render,
+      destroy: () => {
+        clearTimeout(timer);
+        document.body.classList.remove("in-game");
+      }
+    };
   }
   function srcKey(r) {
     return r.source.type === "table" ? `t${r.source.slot}` : `h${r.source.playerId}:${r.source.index}`;
@@ -1183,7 +1325,7 @@ input[type=text], select { border: 2px solid var(--line); border-radius: 16px; b
     const canPick = ctx2.myTurn && hand.hiddenCount > 0;
     const picked = (ctx2.showing ? ctx2.showing.revealed : pub.turn?.revealed || []).filter((r) => r.source.type === "hand" && r.source.playerId === p.id);
     const actor = ctx2.showing ? ctx2.showing.playerId : pub.turn?.playerId;
-    const pickedNote = picked.length ? h("div", { class: "opp-picked", role: "status" }, `\u{1F449} ${actor === model.me ? "\u4F60" : ctx2.nameOf(actor)}\u7FFB\u958B\u4E86${person.nickname || "\u73A9\u5BB6"}\u7684`, picked.map((r) => h("b", {}, `${r.source.which === "min" ? "\u6700\u5C0F\u724C" : "\u6700\u5927\u724C"} ${r.value}`))) : null;
+    const pickedNote = picked.length ? h("div", { class: "opp-picked", role: "status" }, h("span", { class: "who" }, `\u{1F449} ${actor === model.me ? "\u4F60" : ctx2.nameOf(actor)}\u7FFB\u958B\u4E86${person.nickname || "\u73A9\u5BB6"}\u7684`), picked.map((r) => h("b", {}, `${r.source.which === "min" ? "\u6700\u5C0F" : "\u6700\u5927"}`, h("span", { class: "pk-s" }, "\u724C"), ` ${r.value}`))) : null;
     return h(
       "article",
       { class: `opp ${isTurn ? "turn" : ""} ${picked.length ? "picked" : ""} ${person.online === false ? "offline" : ""}`, style: p.teamId ? { "--team": TEAM_COLORS[p.teamId] } : {}, dataset: { pid: p.id } },
@@ -1195,7 +1337,8 @@ input[type=text], select { border: 2px solid var(--line); border-radius: 16px; b
         person.isHost ? h("span", { class: "crown", title: "\u623F\u4E3B", "aria-label": "\u623F\u4E3B" }, "\u{1F451}") : null,
         person.isBot ? h("span", { class: "tag" }, "\u96FB\u8166") : null,
         p.teamId ? h("span", { class: "tag team", style: { background: TEAM_COLORS[p.teamId] } }, ctx2.mateOfMe ? "\u968A\u53CB" : teamLabel(p.teamId)) : null,
-        person.online != null ? h("span", { class: `dot ${person.online ? "on" : "off"}`, "aria-label": person.online ? "\u5728\u7DDA" : "\u96E2\u7DDA" }) : null
+        person.online != null ? h("span", { class: `dot ${person.online ? "on" : "off"}`, "aria-label": person.online ? "\u5728\u7DDA" : "\u96E2\u7DDA" }) : null,
+        h("span", { class: "opp-count", "aria-hidden": "true" }, toastArt("back"), `\xD7${hand.count}`)
       ),
       pickedNote,
       h("div", { class: "mini-hand", "aria-label": `${hand.count} \u5F35\u624B\u724C` }, minis.length ? minis : h("span", { class: "muted small" }, "\u6C92\u6709\u624B\u724C")),
@@ -1206,8 +1349,8 @@ input[type=text], select { border: 2px solid var(--line); border-radius: 16px; b
         h(
           "div",
           { class: "pick" },
-          h("button", { class: "btn small", disabled: !canPick, "aria-label": `\u7FFB\u958B ${person.nickname || "\u73A9\u5BB6"} \u7684\u6700\u5C0F\u724C`, onclick: () => actions.reveal({ actionType: "revealHand", targetId: p.id, which: "min" }) }, "\u6700\u5C0F\u724C"),
-          h("button", { class: "btn small", disabled: !canPick, "aria-label": `\u7FFB\u958B ${person.nickname || "\u73A9\u5BB6"} \u7684\u6700\u5927\u724C`, onclick: () => actions.reveal({ actionType: "revealHand", targetId: p.id, which: "max" }) }, "\u6700\u5927\u724C")
+          h("button", { class: "btn small", disabled: !canPick, "aria-label": `\u7FFB\u958B ${person.nickname || "\u73A9\u5BB6"} \u7684\u6700\u5C0F\u724C`, onclick: () => actions.reveal({ actionType: "revealHand", targetId: p.id, which: "min" }) }, "\u6700\u5C0F", h("span", { class: "pk-s" }, "\u724C")),
+          h("button", { class: "btn small", disabled: !canPick, "aria-label": `\u7FFB\u958B ${person.nickname || "\u73A9\u5BB6"} \u7684\u6700\u5927\u724C`, onclick: () => actions.reveal({ actionType: "revealHand", targetId: p.id, which: "max" }) }, "\u6700\u5927", h("span", { class: "pk-s" }, "\u724C"))
         )
       ),
       usedThisTurn.size ? null : null
@@ -1268,7 +1411,7 @@ input[type=text], select { border: 2px solid var(--line); border-radius: 16px; b
     const made = showing?.type === "success" && list.length === 3 ? h("div", { class: "made-sandwich", role: "status" }, trioChip(list[0].value), h("span", {}, `${nameOf(showing.playerId)} \u505A\u51FA\u4E86 ${list[0].value} \u865F\u4E09\u660E\u6CBB\uFF01`)) : null;
     return h("section", { class: `g-progress ${showing ? showing.type : ""}`, "aria-label": "\u672C\u56DE\u5408\u914D\u5C0D\u9032\u5EA6" }, made || h("div", { class: "prog-cards" }, slots));
   }
-  function renderMyHand(model, { myTurn, animateKeys }, actions) {
+  function renderMyHand(model, { myTurn, animateKeys, myTrios = [] }, actions) {
     const { pub, hand, me } = model;
     const cards = hand?.cards || [];
     const hidden = cards.filter((c) => !c.revealed);
@@ -1276,8 +1419,16 @@ input[type=text], select { border: 2px solid var(--line); border-radius: 16px; b
     const maxId = hidden[hidden.length - 1]?.cardId;
     const swapping = pub.status === "swap" && pub.swap.submitted[me] === false;
     const section = h("section", { class: `g-hand ${swapping ? "swapping" : ""}`, "aria-label": "\u6211\u7684\u624B\u724C" });
-    section.append(h("h3", {}, "\u6211\u7684\u624B\u724C ", h("span", { class: "muted small" }, swapping ? "\uFF08\u9EDE\u9078\u8981\u4EA4\u7D66\u968A\u53CB\u7684\u724C\uFF09" : "\uFF08\u53EA\u80FD\u7FFB\u958B\u6700\u5C0F\u6216\u6700\u5927\u7684\u724C\uFF09")));
-    const row = h("div", { class: "hand-row" });
+    section.append(
+      h(
+        "div",
+        { class: "hand-head" },
+        h("h3", {}, "\u6211\u7684\u624B\u724C ", h("span", { class: `muted small ${swapping ? "swap-hint" : "edge-hint"}` }, swapping ? "\uFF08\u9EDE\u9078\u8981\u4EA4\u7D66\u968A\u53CB\u7684\u724C\uFF09" : "\uFF08\u53EA\u80FD\u7FFB\u958B\u6700\u5C0F\u6216\u6700\u5927\u7684\u724C\uFF09")),
+        h("div", { class: "hand-trios", "aria-label": "\u6211\u7684\u4E09\u660E\u6CBB" }, myTrios.length ? myTrios.map((v) => trioChip(v, "small")) : h("span", { class: "muted small" }, "\u{1F96A} 0"))
+      )
+    );
+    const cols = cards.length <= 6 ? Math.max(cards.length, 1) : Math.ceil(cards.length / 2);
+    const row = h("div", { class: "hand-row", style: { "--cols": cols } });
     cards.forEach((c) => {
       const isEdge = c.cardId === minId || c.cardId === maxId;
       const which = c.cardId === minId ? "min" : "max";
@@ -1660,13 +1811,16 @@ input[type=text], select { border: 2px solid var(--line); border-radius: 16px; b
   // js/firebase-config.js
   var FIREBASE_SDK_VERSION = "13.4.0";
   var PRODUCTION_CONFIG = {
-    apiKey: "YOUR_API_KEY",
-    authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-    databaseURL: "https://YOUR_PROJECT_ID-default-rtdb.asia-southeast1.firebasedatabase.app",
-    projectId: "YOUR_PROJECT_ID",
-    appId: "YOUR_APP_ID"
+    apiKey: "AIzaSyCDqqGBB-3r1bv9KRuWcXR3-Iojr9bD8XY",
+    authDomain: "memory-toast-763ce.firebaseapp.com",
+    databaseURL: "https://memory-toast-763ce-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "memory-toast-763ce",
+    storageBucket: "memory-toast-763ce.firebasestorage.app",
+    messagingSenderId: "487636370544",
+    appId: "1:487636370544:web:f687faca21f386c4e260b5",
+    measurementId: "G-VPJ37X6MWW"
   };
-  var PRODUCTION_API_URL = "https://memory-toast-api.YOUR_SUBDOMAIN.workers.dev";
+  var PRODUCTION_API_URL = "https://memory-toast-api.genechen9898.workers.dev";
   var EMULATOR_CONFIG = {
     apiKey: "demo-api-key",
     authDomain: "demo-trio.firebaseapp.com",

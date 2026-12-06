@@ -156,7 +156,11 @@ Firebase 主控台 → **Authentication → 設定 → 授權網域** → 新增
 
 ## 之後修改程式要怎麼更新？
 
-- 改了網頁（`index.html`、`css/`、`js/`）：
+- 改了網頁（`index.html`、`css/`、`js/`）：先更新版本號，手機才會抓到新檔案（不會卡在舊的快取）：
+
+  ```powershell
+  npm.cmd run stamp
+  ```
 
   ```powershell
   git add -A
@@ -178,7 +182,7 @@ Firebase 主控台 → **Authentication → 設定 → 授權網域** → 新增
 | 症狀 | 原因與解法 |
 |---|---|
 | PowerShell 說「已停用指令碼執行」 | 指令用 `npx.cmd`、`npm.cmd`（本文件已經這樣寫），不需要改系統設定 |
-| 網頁顯示「多人連線尚未設定」 | `js/firebase-config.js` 還有 `YOUR_` 沒換掉，或還沒 push |
+| 網頁顯示「多人連線尚未設定」 | `js/firebase-config.js` 還有 `YOUR_` 沒換掉，或還沒 push；若設定早就填好，是手機還在用舊快取：等 10 分鐘或重新整理頁面，之後每次更新記得先 `npm.cmd run stamp` |
 | 建立房間時顯示「網路連線不穩」 | `PRODUCTION_API_URL` 打錯，或 Worker 沒部署成功（打開 `/health` 確認） |
 | 建立房間時顯示 403 / 來源不允許 | `wrangler.toml` 的 `ALLOWED_ORIGINS` 不是 `https://genechen9898.github.io`（不能有結尾斜線、不能加 repo 路徑），改完要重新 `wrangler deploy` |
 | 匿名登入失敗 / auth/unauthorized-domain | 第 1 步第 2 點沒啟用匿名，或第 6 步沒加授權網域 |

@@ -1,13 +1,13 @@
 /**
  * 主程式：畫面切換、多人連線流程、單機練習。
  */
-import * as Store from './storage.js';
-import { installAudioUnlock, setSoundEnabled, play } from './audio.js';
-import { h, toast, modal, confirmDialog, createGameView, rulesContent, avatarOf } from './ui.js';
-import { renderHome, renderCreate, renderWaiting, renderOfflineSetup, settingsForm } from './room.js';
-import { connect, isConfigured, newActionId } from './multiplayer.js';
-import { getFirebaseSetup } from './firebase-config.js';
-import { createLocalGame } from './local-game.js';
+import * as Store from './storage.js?v=f52eb43623';
+import { installAudioUnlock, setSoundEnabled, play } from './audio.js?v=f52eb43623';
+import { h, toast, modal, confirmDialog, createGameView, rulesContent, avatarOf } from './ui.js?v=f52eb43623';
+import { renderHome, renderCreate, renderWaiting, renderOfflineSetup, settingsForm } from './room.js?v=f52eb43623';
+import { connect, isConfigured, newActionId } from './multiplayer.js?v=f52eb43623';
+import { getFirebaseSetup } from './firebase-config.js?v=f52eb43623';
+import { createLocalGame } from './local-game.js?v=f52eb43623';
 
 const root = document.getElementById('app');
 const app = {

@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "build:standalone": "node scripts/build-standalone.mjs",
+    "stamp": "node scripts/stamp-version.mjs",
     "test:unit": "node --test tests/unit/",
     "test:emulator": "firebase emulators:exec --only auth,database --project demo-trio \"node scripts/with-worker.mjs node --test --test-force-exit --test-concurrency=1 tests/emulator/\"",
     "test:e2e": "firebase emulators:exec --only auth,database,hosting --project demo-trio \"node scripts/with-worker.mjs npx playwright test\"",

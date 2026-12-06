@@ -2,7 +2,7 @@
  * 畫面、卡牌插畫與動畫。
  * 安全：所有使用者輸入（暱稱、房間名稱）一律以 textContent 寫入，不使用 innerHTML。
  */
-import { play } from './audio.js';
+import { play } from './audio.js?v=f52eb43623';
 
 // ---------------------------------------------------------------------------
 // DOM 小工具
@@ -266,7 +266,7 @@ export function createGameView(root, actions) {
     view.append(
       h(
         'section',
-        { class: 'g-players', 'aria-label': '其他玩家' },
+        { class: `g-players n${others.length}`, 'aria-label': '其他玩家' },
         others.map((p) => renderOpponent(p, model, { myTurn, showing, animateKeys, nameOf, mateOfMe: meP && p.teamId && p.teamId === meP.teamId }, actions)),
       ),
     );
@@ -306,13 +306,13 @@ export function createGameView(root, actions) {
     // 5. 本回合配對進度
     view.append(renderProgress(pub, showing, nameOf, me));
 
-    // 6. 自己的手牌
-    if (meP) view.append(renderMyHand(model, { myTurn, showing, animateKeys }, actions));
+    // 6. 自己的手牌（手機版在標題列顯示自己的三明治）
+    const myTrios = meP ? pub.trios[pub.teamMode ? meP.teamId : me] || [] : [];
+    if (meP) view.append(renderMyHand(model, { myTurn, showing, animateKeys, myTrios }, actions));
 
     // 7. 已取得的三明治
     if (meP) {
-      const unit = pub.teamMode ? meP.teamId : me;
-      const mine = pub.trios[unit] || [];
+      const mine = myTrios;
       view.append(
         h(
           'section',
@@ -333,6 +333,7 @@ export function createGameView(root, actions) {
     if (pub.status === 'finished' && pub.winner) view.append(renderWin(model, actions, nameOf));
 
     root.replaceChildren(view);
+    document.body.classList.add('in-game');
     prev = pub;
 
     // 展示時間結束後重新渲染（蓋回卡牌、解除鎖定）
@@ -340,7 +341,13 @@ export function createGameView(root, actions) {
     if (Number.isFinite(nextAt)) timer = setTimeout(() => render(model), Math.max(50, nextAt - now + 30));
   }
 
-  return { render, destroy: () => clearTimeout(timer) };
+  return {
+    render,
+    destroy: () => {
+      clearTimeout(timer);
+      document.body.classList.remove('in-game');
+    },
+  };
 }
 
 function srcKey(r) {
@@ -402,7 +409,7 @@ function renderOpponent(p, model, ctx, actions) {
   const picked = (ctx.showing ? ctx.showing.revealed : pub.turn?.revealed || []).filter((r) => r.source.type === 'hand' && r.source.playerId === p.id);
   const actor = ctx.showing ? ctx.showing.playerId : pub.turn?.playerId;
   const pickedNote = picked.length
-    ? h('div', { class: 'opp-picked', role: 'status' }, `👉 ${actor === model.me ? '你' : ctx.nameOf(actor)}翻開了${person.nickname || '玩家'}的`, picked.map((r) => h('b', {}, `${r.source.which === 'min' ? '最小牌' : '最大牌'} ${r.value}`)))
+    ? h('div', { class: 'opp-picked', role: 'status' }, h('span', { class: 'who' }, `👉 ${actor === model.me ? '你' : ctx.nameOf(actor)}翻開了${person.nickname || '玩家'}的`), picked.map((r) => h('b', {}, `${r.source.which === 'min' ? '最小' : '最大'}`, h('span', { class: 'pk-s' }, '牌'), ` ${r.value}`)))
     : null;
   return h(
     'article',
@@ -416,6 +423,7 @@ function renderOpponent(p, model, ctx, actions) {
       person.isBot ? h('span', { class: 'tag' }, '電腦') : null,
       p.teamId ? h('span', { class: 'tag team', style: { background: TEAM_COLORS[p.teamId] } }, ctx.mateOfMe ? '隊友' : teamLabel(p.teamId)) : null,
       person.online != null ? h('span', { class: `dot ${person.online ? 'on' : 'off'}`, 'aria-label': person.online ? '在線' : '離線' }) : null,
+      h('span', { class: 'opp-count', 'aria-hidden': 'true' }, toastArt('back'), `×${hand.count}`),
     ),
     pickedNote,
     h('div', { class: 'mini-hand', 'aria-label': `${hand.count} 張手牌` }, minis.length ? minis : h('span', { class: 'muted small' }, '沒有手牌')),
@@ -426,8 +434,8 @@ function renderOpponent(p, model, ctx, actions) {
       h(
         'div',
         { class: 'pick' },
-        h('button', { class: 'btn small', disabled: !canPick, 'aria-label': `翻開 ${person.nickname || '玩家'} 的最小牌`, onclick: () => actions.reveal({ actionType: 'revealHand', targetId: p.id, which: 'min' }) }, '最小牌'),
-        h('button', { class: 'btn small', disabled: !canPick, 'aria-label': `翻開 ${person.nickname || '玩家'} 的最大牌`, onclick: () => actions.reveal({ actionType: 'revealHand', targetId: p.id, which: 'max' }) }, '最大牌'),
+        h('button', { class: 'btn small', disabled: !canPick, 'aria-label': `翻開 ${person.nickname || '玩家'} 的最小牌`, onclick: () => actions.reveal({ actionType: 'revealHand', targetId: p.id, which: 'min' }) }, '最小', h('span', { class: 'pk-s' }, '牌')),
+        h('button', { class: 'btn small', disabled: !canPick, 'aria-label': `翻開 ${person.nickname || '玩家'} 的最大牌`, onclick: () => actions.reveal({ actionType: 'revealHand', targetId: p.id, which: 'max' }) }, '最大', h('span', { class: 'pk-s' }, '牌')),
       ),
     ),
     usedThisTurn.size ? null : null,
@@ -494,7 +502,7 @@ function renderProgress(pub, showing, nameOf, me) {
   return h('section', { class: `g-progress ${showing ? showing.type : ''}`, 'aria-label': '本回合配對進度' }, made || h('div', { class: 'prog-cards' }, slots));
 }
 
-function renderMyHand(model, { myTurn, animateKeys }, actions) {
+function renderMyHand(model, { myTurn, animateKeys, myTrios = [] }, actions) {
   const { pub, hand, me } = model;
   const cards = hand?.cards || [];
   const hidden = cards.filter((c) => !c.revealed);
@@ -502,8 +510,16 @@ function renderMyHand(model, { myTurn, animateKeys }, actions) {
   const maxId = hidden[hidden.length - 1]?.cardId;
   const swapping = pub.status === 'swap' && pub.swap.submitted[me] === false;
   const section = h('section', { class: `g-hand ${swapping ? 'swapping' : ''}`, 'aria-label': '我的手牌' });
-  section.append(h('h3', {}, '我的手牌 ', h('span', { class: 'muted small' }, swapping ? '（點選要交給隊友的牌）' : '（只能翻開最小或最大的牌）')));
-  const row = h('div', { class: 'hand-row' });
+  section.append(
+    h(
+      'div',
+      { class: 'hand-head' },
+      h('h3', {}, '我的手牌 ', h('span', { class: `muted small ${swapping ? 'swap-hint' : 'edge-hint'}` }, swapping ? '（點選要交給隊友的牌）' : '（只能翻開最小或最大的牌）')),
+      h('div', { class: 'hand-trios', 'aria-label': '我的三明治' }, myTrios.length ? myTrios.map((v) => trioChip(v, 'small')) : h('span', { class: 'muted small' }, '🥪 0')),
+    ),
+  );
+  const cols = cards.length <= 6 ? Math.max(cards.length, 1) : Math.ceil(cards.length / 2);
+  const row = h('div', { class: 'hand-row', style: { '--cols': cols } });
   cards.forEach((c) => {
     const isEdge = c.cardId === minId || c.cardId === maxId;
     const which = c.cardId === minId ? 'min' : 'max';
