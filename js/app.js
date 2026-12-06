@@ -1,14 +1,14 @@
 /**
  * 主程式：畫面切換、多人連線流程、單機練習。
  */
-import * as Store from './storage.js?v=e682e9ddb2';
-import { installAudioUnlock, setSoundEnabled, play } from './audio.js?v=e682e9ddb2';
-import { h, toast, modal, confirmDialog, createGameView, rulesContent, avatarOf } from './ui.js?v=e682e9ddb2';
-import { renderHome, renderCreate, renderWaiting, renderOfflineSetup, settingsForm } from './room.js?v=e682e9ddb2';
-import { connect, isConfigured, newActionId } from './multiplayer.js?v=e682e9ddb2';
-import { getFirebaseSetup } from './firebase-config.js?v=e682e9ddb2';
-import { createLocalGame } from './local-game.js?v=e682e9ddb2';
-import { REVEAL_CHOICES, snapRevealMs } from './game-engine.js?v=e682e9ddb2';
+import * as Store from './storage.js?v=a0de64fc6a';
+import { installAudioUnlock, setSoundEnabled, play } from './audio.js?v=a0de64fc6a';
+import { h, toast, modal, confirmDialog, createGameView, rulesContent, avatarOf } from './ui.js?v=a0de64fc6a';
+import { renderHome, renderCreate, renderWaiting, renderOfflineSetup, settingsForm } from './room.js?v=a0de64fc6a';
+import { connect, isConfigured, newActionId } from './multiplayer.js?v=a0de64fc6a';
+import { getFirebaseSetup } from './firebase-config.js?v=a0de64fc6a';
+import { createLocalGame } from './local-game.js?v=a0de64fc6a';
+import { REVEAL_CHOICES, snapRevealMs } from './game-engine.js?v=a0de64fc6a';
 
 const root = document.getElementById('app');
 const app = {
@@ -193,7 +193,7 @@ function showCreate() {
     onSubmit: (v) =>
       withNet(async (net) => {
         const p = Store.getPrefs();
-        const r = await net.call('createRoom', { nickname: p.nickname, avatar: p.avatar, roomName: v.roomName, settings: v.settings });
+        const r = await net.call('createRoom', { nickname: p.nickname, avatar: p.avatar, roomName: v.roomName, settings: v.settings, bots: v.bots });
         Store.rememberRoom({ roomId: r.roomId, name: v.roomName, seatToken: r.seatToken });
         enterRoom(r.roomId);
       }),
@@ -265,6 +265,7 @@ function teardown() {
   app.local?.destroy();
   app.local = null;
   clearTimeout(app.syncTimer);
+  clearTimeout(app.botTimer);
   clearInterval(app.heartbeat);
   app.roomId = null;
   app.snap = null;
@@ -287,7 +288,7 @@ function enterRoom(roomId) {
   app.heartbeat = setInterval(() => {
     const s = app.snap;
     if (!s?.players) return;
-    const anyOffline = Object.keys(s.players).some((pid) => !s.presence?.[pid]?.online);
+    const anyOffline = Object.values(s.players).some((p) => !p.isBot && !s.presence?.[p.uid]?.online);
     if (anyOffline && isSyncLeader(s)) scheduleSync(0);
     checkTimeout();
   }, 20000);
@@ -324,7 +325,7 @@ function onSnapshot(roomId, snap) {
     return showHome();
   }
   // 在線狀態改變 → 通知伺服器檢查
-  const pres = Object.keys(snap.players).map((pid) => `${pid}:${snap.presence?.[pid]?.online ? 1 : 0}`).join('|');
+  const pres = Object.values(snap.players).filter((p) => !p.isBot).map((p) => `${p.uid}:${snap.presence?.[p.uid]?.online ? 1 : 0}`).join('|');
   if (pres !== app.lastPresence) {
     if (app.lastPresence && isSyncLeader(snap)) scheduleSync();
     app.lastPresence = pres;
@@ -346,11 +347,42 @@ function onSnapshot(roomId, snap) {
   }
   app.gameView.render(onlineModel(snap));
   checkTimeout();
+  scheduleBotStep();
+}
+
+/**
+ * 電腦玩家的回合：請伺服器幫電腦出牌。伺服器會自己判斷時間到了沒，
+ * 由在線的第一位玩家負責呼叫，其他人晚一點當備援（重複呼叫只會被忽略）。
+ */
+function scheduleBotStep(extraDelay = 0) {
+  clearTimeout(app.botTimer);
+  const s = app.snap;
+  const pub = s?.pub;
+  if (!pub || !s.players) return;
+  const isBot = (pid) => !!s.players[pid]?.isBot;
+  let botTurn = false;
+  if (pub.status === 'playing' && isBot(pub.turn?.playerId)) botTurn = true;
+  if (pub.status === 'swap' && pub.swap) botTurn = Object.entries(pub.swap.submitted || {}).some(([pid, done]) => !done && isBot(pid));
+  if (!botTurn) return;
+  const think = pub.turn?.revealed?.length ? 900 : 1300;
+  const due = Math.max(pub.lockedUntil || 0, (pub.updatedAt || 0) + think);
+  const wait = Math.max(0, due - app.net.serverNow()) + 60 + extraDelay + (isSyncLeader(s) ? 0 : 2500);
+  const roomId = app.roomId;
+  const version = pub.version;
+  app.botTimer = setTimeout(async () => {
+    if (app.roomId !== roomId || app.snap?.pub?.version !== version) return;
+    try {
+      const r = await app.net.call('botStep', { roomId });
+      if (r?.waitMs && app.snap?.pub?.version === version) scheduleBotStep(Math.min(r.waitMs, 5000));
+    } catch {
+      if (app.snap?.pub?.version === version) scheduleBotStep(1500);
+    }
+  }, wait);
 }
 
 function peopleFrom(snap) {
   const out = {};
-  for (const [pid, p] of Object.entries(snap.players || {})) out[pid] = { nickname: p.nickname, avatar: p.avatar, online: !!snap.presence?.[pid]?.online, isHost: snap.room.hostId === pid };
+  for (const [pid, p] of Object.entries(snap.players || {})) out[pid] = { nickname: p.nickname, avatar: p.avatar, online: p.isBot ? true : !!snap.presence?.[pid]?.online, isHost: snap.room.hostId === pid, isBot: !!p.isBot, level: p.level };
   return out;
 }
 
@@ -384,6 +416,9 @@ function waitingActions(roomId) {
   const call = (op, data = {}) => app.net.call(op, { roomId, ...data }).catch((e) => toast(e.message, 'error', 3500));
   return {
     onReady: (ready) => call('setReady', { ready }),
+    onAddBot: () => call('addBot', { level: 'normal' }),
+    onRemoveBot: (botId) => call('removeBot', { botId }),
+    onBotLevel: (botId, level) => call('setBotLevel', { botId, level }),
     onStart: () => call('startGame'),
     onCopy: async () => {
       try {

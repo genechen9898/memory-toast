@@ -367,7 +367,7 @@ test('公開狀態不洩漏任何未公開的牌值或 cardId', () => {
 });
 
 test('電腦玩家：只使用公開資訊與自己的手牌即可完成整局', () => {
-  for (const difficulty of ['easy', 'normal']) {
+  for (const difficulty of ['easy', 'normal', 'hard', 'expert']) {
     for (let seed = 1; seed <= 40; seed++) {
       const n = 3 + (seed % 4);
       const teamMode = n % 2 === 0 && seed % 3 === 0;
@@ -415,6 +415,57 @@ test('電腦玩家：普通難度會利用記憶配對', () => {
   observe(mem, pub);
   const move = chooseAction({ pub, hand: E.toPrivateHand(s, 'p3'), me: 'p3' }, mem, 'normal', () => 0.99);
   assert.deepEqual(move, { actionType: 'revealTable', slot: 0 });
+});
+
+test('電腦玩家：強度由低到高，勝率也由低到高（普通 < 強 < 超強）', () => {
+  const duel = (A, B, games) => {
+    const w = { [A]: 0, [B]: 0 };
+    for (let g = 1; g <= games; g++) {
+      const pids = ['p0', 'p1', 'p2', 'p3'];
+      const lv = Object.fromEntries(pids.map((id, i) => [id, (i + g) % 2 ? A : B]));
+      let s = E.createGame({ gameId: 'duel', players: pids.map((id) => ({ id })), randInt: E.seededRandInt(g * 7 + 1), now: 0 });
+      const mems = Object.fromEntries(pids.map((id) => [id, createBotMemory()]));
+      const r = E.seededRandInt(g * 31);
+      const rand = () => r(1e9) / 1e9;
+      let now = 0;
+      for (let k = 0; k < 6000 && s.status !== 'finished'; k++) {
+        now += 4000;
+        const pub = E.toPublicState(s);
+        for (const id of pids) observe(mems[id], pub);
+        const me = s.turn.playerId;
+        s = E.applyAction(s, { ...chooseAction({ pub, hand: E.toPrivateHand(s, me), me }, mems[me], lv[me], rand), playerId: me }, { now }).state;
+      }
+      w[lv[s.winner.unitId]]++;
+    }
+    return w[B] / (w[A] + w[B]);
+  };
+  assert.ok(duel('normal', 'hard', 200) > 0.58, '強 應該明顯贏過 普通');
+  assert.ok(duel('hard', 'expert', 300) > 0.52, '超強 應該贏過 強');
+});
+
+test('電腦玩家（強）：記得別人手牌第幾小，會連續翻同一端湊三明治', () => {
+  // LAYOUT3：p1 最小兩張是 1、1，p2 最小是 1。p3 看過這些位置 → 應該直接去拿三張 1
+  let s = rig(newGame(3), LAYOUT3, 'p3');
+  const mem = createBotMemory();
+  observe(mem, E.toPublicState(s));
+  mem.hands.p1 = { count: 9, known: { 0: 1, 1: 1 } };
+  mem.hands.p2 = { count: 9, known: { 0: 1 } };
+  const picks = [];
+  for (let i = 0; i < 3; i++) {
+    const pub = E.toPublicState(s);
+    observe(mem, pub);
+    const move = chooseAction({ pub, hand: E.toPrivateHand(s, 'p3'), me: 'p3' }, mem, 'hard', () => 0.5);
+    picks.push(`${move.targetId}:${move.which}`);
+    s = act(s, { ...move, playerId: 'p3' });
+  }
+  assert.deepEqual(picks.sort(), ['p1:min', 'p1:min', 'p2:min']);
+  assert.deepEqual(s.trios.p3, [1]);
+  // 位置平移：p1 的最小牌被做成三明治後，原本第 2 小的牌變成第 1 小
+  const k = { count: 5, known: { 0: 3, 1: 3, 3: 9 } };
+  const m2 = createBotMemory();
+  m2.hands.x = k;
+  observe(m2, { hands: { x: { count: 4, hiddenCount: 4, revealed: [] } }, table: [], lastResult: { type: 'success', turnId: 't9', value: 3, revealed: [{ value: 3, source: { type: 'hand', playerId: 'x', which: 'min', index: 0 } }] }, turn: null });
+  assert.deepEqual(m2.hands.x, { count: 4, known: { 0: 3, 2: 9 } });
 });
 
 test('翻牌展示時間：只能選 2／3／5／7／10 秒，遊戲中更改會更新版本', () => {

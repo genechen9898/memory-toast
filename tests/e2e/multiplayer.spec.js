@@ -13,7 +13,7 @@ test('三位玩家：建立房間 → 邀請連結加入 → 準備 → 開始 �
   await host.page.locator('#nickname').fill('房主小明');
   await host.page.locator('#btn-create').click();
   await host.page.locator('#room-name').fill('測試房');
-  await host.page.locator('#max-players').selectOption('3');
+  await host.page.locator('#max-humans').selectOption('3');
   await host.page.locator('#reveal-ms').selectOption('2000');
   await host.page.locator('#btn-create-submit').click();
   const codeEl = host.page.locator('#room-code-display');
@@ -127,7 +127,7 @@ test('房主暫停／恢復；遊戲開始後新玩家無法加入', async ({ br
   await host.page.goto('/');
   await host.page.locator('#nickname').fill('主持人');
   await host.page.locator('#btn-create').click();
-  await host.page.locator('#max-players').selectOption('4');
+  await host.page.locator('#max-humans').selectOption('4');
   await host.page.locator('#btn-create-submit').click();
   const code = await host.page.locator('#room-code-display').innerText();
   for (const [i, p] of [a, b].entries()) {
@@ -152,4 +152,60 @@ test('房主暫停／恢復；遊戲開始後新玩家無法加入', async ({ br
   await expect(late.page.locator('.toast.error')).toContainText('遊戲進行中');
   await expect(late.page.locator('.g-table')).toHaveCount(0);
   for (const p of [...ps, late]) await p.ctx.close();
+});
+
+test('混和戰：1 位真人 + 2 隻電腦就能開局，房主在等待室調整電腦，電腦會自己出牌', async ({ browser }, testInfo) => {
+  const host = await newPlayer(browser, testInfo);
+  const friend = await newPlayer(browser, testInfo);
+  await host.page.goto('/');
+  await host.page.locator('#nickname').fill('獨行俠');
+  await host.page.locator('#btn-create').click();
+  await host.page.locator('#max-humans').selectOption('2');
+  await host.page.locator('.step-plus').click();
+  await expect(host.page.locator('#mix-summary')).toHaveText('本房：真人 2 ＋ 電腦 1 ＝ 3 人');
+  await host.page.locator('.bot-row[data-bot="0"] .lv-expert').click();
+  await host.page.locator('#reveal-ms').selectOption('2000');
+  await host.page.locator('#btn-create-submit').click();
+  const code = await host.page.locator('#room-code-display').innerText();
+  await expect(host.page.locator('.player.bot')).toHaveCount(1);
+  await expect(host.page.locator('.player.bot .lv-expert')).toHaveAttribute('aria-checked', 'true');
+  await expect(host.page.locator('.player.empty-seat')).toHaveCount(1);
+
+  // 朋友加入：看得到電腦與強度，但不能改
+  await friend.page.goto(`/?room=${code}`);
+  await friend.page.locator('#nickname').fill('朋友');
+  await friend.page.locator('#btn-join').click();
+  await expect(friend.page.locator('.player.bot .lv-badge')).toHaveText('超強');
+  await expect(friend.page.locator('.player.bot .lv-pick')).toHaveCount(0);
+  await expect(friend.page.locator('#btn-add-bot')).toHaveCount(0);
+
+  // 房主再加一隻電腦（上限自動 +1）並改成「強」
+  await host.page.locator('#btn-add-bot').click();
+  await expect(host.page.locator('.player.bot')).toHaveCount(2);
+  await host.page.locator('.player.bot').nth(1).locator('.lv-hard').click();
+  await expect(friend.page.locator('.player.bot .lv-badge')).toHaveText(['超強', '強']);
+  await friend.page.locator('#btn-ready').click();
+  await expect(host.page.locator('#btn-start')).toBeEnabled();
+  await host.page.locator('#btn-start').click();
+
+  for (const p of [host, friend]) {
+    await expect(p.page.locator('.opp')).toHaveCount(3);
+    await expect(p.page.locator('.opp .tag.bot')).toHaveCount(2);
+  }
+  // 電腦會自己出牌：等到電腦的回合，然後看到它翻牌（回合或版本前進）
+  const botTurn = host.page.locator('.opp.turn .tag.bot');
+  for (let i = 0; i < 40 && !(await botTurn.count()); i++) {
+    if (await host.page.locator('.g-turn.mine').count()) {
+      await host.page.locator('.g-table .slot.clickable').first().click().catch(() => {});
+    } else if (await friend.page.locator('.g-turn.mine').count()) {
+      await friend.page.locator('.g-table .slot.clickable').first().click().catch(() => {});
+    }
+    await host.page.waitForTimeout(800);
+  }
+  await expect(botTurn).toHaveCount(1);
+  const turnText = await host.page.locator('.g-turn').innerText();
+  // 沒有任何真人操作，電腦自己翻完並把回合交出去
+  await expect(host.page.locator('.g-turn')).not.toHaveText(turnText, { timeout: 25000 });
+  await noHorizontalOverflow(host.page);
+  for (const p of [host, friend]) await p.ctx.close();
 });

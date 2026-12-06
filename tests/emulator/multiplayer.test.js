@@ -420,3 +420,76 @@ test('翻牌展示時間：房主遊戲中可以改，其他玩家不行，下�
   const lock = (await adminState(roomId)).lockedUntil - t0;
   assert.ok(lock > 4000 && lock <= 5500, `鎖定時間應約 5 秒，實際 ${lock}ms`);
 });
+
+test('電腦玩家（伺服器）：建立房間時加入電腦、房主管理強度、電腦自動出牌直到分出勝負', { timeout: 240000 }, async () => {
+  const host = await createClient('host');
+  const { roomId } = await host.call('createRoom', { nickname: '房主', settings: { maxPlayers: 3, ...FAST }, bots: [{ level: 'expert' }, { level: '亂寫' }] });
+  let players = await host.read(`players/${roomId}`);
+  const bots = Object.values(players).filter((p) => p.isBot);
+  assert.equal(bots.length, 2);
+  assert.ok(bots.every((b) => b.uid.startsWith('bot_') && b.ready === true));
+  assert.deepEqual(bots.map((b) => b.level).sort(), ['expert', 'normal'], '不合法的強度會變成普通');
+
+  // 房間已滿（1 真人 + 2 電腦）；移除一隻電腦後朋友才能加入
+  const friend = await createClient('friend');
+  await expectReject(friend.call('joinRoom', { roomId, nickname: '朋友' }), /房間已滿/);
+  const easyBot = bots.find((b) => b.level === 'normal');
+  await host.call('removeBot', { roomId, botId: easyBot.uid });
+  await friend.call('joinRoom', { roomId, nickname: '朋友' });
+  // 只有房主能管理電腦
+  await expectReject(friend.call('addBot', { roomId, level: 'hard' }), /只有房主/);
+  const expertBot = bots.find((b) => b.level === 'expert');
+  await expectReject(friend.call('setBotLevel', { roomId, botId: expertBot.uid, level: 'easy' }), /只有房主/);
+  await expectReject(host.call('removeBot', { roomId, botId: friend.uid }), /找不到這隻電腦/);
+  // 人滿時加入電腦會自動把上限加 1
+  const { botId } = await host.call('addBot', { roomId, level: 'hard' });
+  assert.equal((await host.read(`rooms/${roomId}/settings/maxPlayers`)), 4);
+  await host.call('setBotLevel', { roomId, botId: expertBot.uid, level: 'hard' });
+  players = await host.read(`players/${roomId}`);
+  assert.equal(players[expertBot.uid].level, 'hard');
+  assert.equal(players[botId].level, 'hard');
+  await expectReject(host.call('issueRecoveryCode', { roomId, targetUid: botId }), /請選擇要恢復座位的玩家/);
+
+  await Promise.all([host.online(roomId), friend.online(roomId)]);
+  await friend.call('setReady', { roomId, ready: true });
+  await host.call('startGame', { roomId });
+  await expectReject(host.call('setBotLevel', { roomId, botId, level: 'easy' }), /遊戲開始後/);
+  // 電腦的手牌只有後端知道
+  await expectReject(friend.read(`privateHands/${roomId}/${botId}`), /permission/i);
+  assert.ok((await adminGet(`serverGameState/${roomId}`)).botMem, '電腦記憶存在後端狀態');
+
+  // 一直玩到結束：真人隨便翻，電腦由伺服器出牌
+  const humans = { [host.uid]: host, [friend.uid]: friend };
+  let botMoves = 0;
+  let waited = false;
+  const deadline = Date.now() + 200000;
+  let pub = await host.pub(roomId);
+  while (pub.status !== 'finished' && Date.now() < deadline) {
+    if (pub.status === 'playing' && humans[pub.turn.playerId]) {
+      const r = await host.call('botStep', { roomId });
+      assert.ok(r.idle, '不是電腦的回合時 botStep 不做事');
+      const c = humans[pub.turn.playerId];
+      const wait = (pub.lockedUntil || 0) - Date.now();
+      if (wait > 0) await sleep(wait + 50);
+      const slot = pub.table.find((t) => t.state === 'hidden');
+      try {
+        await act(c, roomId, slot ? { actionType: 'revealTable', slot: slot.slot } : { actionType: 'revealHand', targetId: c.uid, which: 'min' });
+      } catch (e) {
+        if (!/LOCKED|STALE|請稍候|版本|aborted|409/.test(`${e.message} ${e.details?.engineCode}`)) throw e;
+      }
+    } else if (pub.status === 'playing') {
+      const r = await friend.call('botStep', { roomId });
+      if (r.waitMs) {
+        waited = true;
+        await sleep(Math.min(r.waitMs, 3000) + 30);
+      } else if (r.version) botMoves++;
+    } else {
+      await sleep(300);
+    }
+    pub = await host.pub(roomId);
+  }
+  assert.equal(pub.status, 'finished', '應該在時間內分出勝負');
+  assert.ok(botMoves >= 3, `電腦有出牌（${botMoves} 步）`);
+  assert.ok(waited, '電腦有思考時間，不會瞬間連翻');
+  assert.equal((await host.read(`rooms/${roomId}/status`)), 'finished');
+});

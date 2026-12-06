@@ -17,8 +17,12 @@
  *   serverSecrets/{roomId}/{uid}   座位恢復權杖雜湊（僅後端）
  *   recoveryCodes/{roomId}/{hash}  一次性座位恢復碼（僅後端）
  *   rateLimits/{key}/{kind}        速率限制計數（僅後端）
+ *
+ * 電腦玩家：players 裡 uid 以 "bot_" 開頭、isBot = true 的座位。由伺服器代為出牌（botStep），
+ * 只使用公開狀態、自己的手牌，以及存在 serverGameState.botMem 裡、自己親眼看過的記憶。
  */
 import * as E from '../../js/game-engine.js';
+import { createBotMemory, observe, chooseAction, chooseSwap, cleanLevel } from '../../js/bot.js';
 
 const DAY = 86400000;
 
@@ -104,6 +108,25 @@ const LIMITS = {
 };
 
 const seatedOrder = (players) => Object.values(players).sort((a, b) => a.seat - b.seat);
+
+// ---- 電腦玩家
+export const BOT_NAMES = ['吐司機器人A', '吐司機器人B', '吐司機器人C', '吐司機器人D', '吐司機器人E'];
+const BOT_AVATARS = ['fox', 'cat', 'owl', 'bear', 'rabbit'];
+export const isBotId = (id) => typeof id === 'string' && id.startsWith('bot_');
+const humansOf = (players) => seatedOrder(players).filter((p) => !p.isBot);
+/** 電腦每一步的思考時間（毫秒）：讓真人看得清楚翻牌過程 */
+const botThinkMs = (state) => (state.turn?.revealed?.length ? 900 : 1300);
+const botRand = () => randInt(1e9) / 1e9;
+function newBotSeat(players, level) {
+  const list = Object.values(players);
+  const usedNames = new Set(list.map((p) => p.nickname));
+  const usedSeats = new Set(list.map((p) => p.seat));
+  let seat = 0;
+  while (usedSeats.has(seat)) seat++;
+  const i = Math.max(0, BOT_NAMES.findIndex((n) => !usedNames.has(n)));
+  const uid = `bot_${newToken(6)}`;
+  return { uid, nickname: BOT_NAMES[i], avatar: BOT_AVATARS[i % BOT_AVATARS.length], seat, ready: true, isBot: true, level: cleanLevel(level), joinedAt: Date.now() };
+}
 
 function blockingPlayers(state) {
   if (state.status === 'playing') return [state.turn.playerId];
@@ -195,13 +218,22 @@ export function createBackend(db, config) {
       }
       try {
         const prev = JSON.parse(cur.data);
-        const r = mutate(prev);
+        // 電腦玩家的記憶（只來自公開狀態）；存檔恢復後若遺失就重新開始記
+        const mems = cur.botMem ? JSON.parse(cur.botMem) : {};
+        for (const p of prev.players) if (isBotId(p.id) && !mems[p.id]) mems[p.id] = createBotMemory();
+        const r = mutate(prev, mems);
         if (!r || r.state === prev) {
           out = r || { state: prev };
           return undefined; // 不變更（例如重複請求）
         }
         out = r;
-        return { v: r.state.version, gameId: r.state.gameId, data: JSON.stringify(r.state), savedAt: Date.now() };
+        const rec = { v: r.state.version, gameId: r.state.gameId, data: JSON.stringify(r.state), savedAt: Date.now() };
+        if (Object.keys(mems).length) {
+          const pub = E.toPublicState(r.state);
+          for (const m of Object.values(mems)) observe(m, pub);
+          rec.botMem = JSON.stringify(mems);
+        }
+        return rec;
       } catch (e) {
         failure = e;
         return undefined;
@@ -249,11 +281,32 @@ export function createBackend(db, config) {
     await clearGame(roomId);
     // 上一局的操作紀錄已無用途，開新局時刪掉以節省資料庫空間
     await db.set(`gameActions/${roomId}`, null);
-    await db.set(`serverGameState/${roomId}`, { v: state.version, gameId, data: JSON.stringify(state), savedAt: Date.now() });
+    const rec = { v: state.version, gameId, data: JSON.stringify(state), savedAt: Date.now() };
+    const bots = order.filter((p) => p.isBot);
+    if (bots.length) {
+      const pub = E.toPublicState(state);
+      rec.botMem = JSON.stringify(Object.fromEntries(bots.map((p) => { const m = createBotMemory(); observe(m, pub); return [p.uid, m]; })));
+    }
+    await db.set(`serverGameState/${roomId}`, rec);
     await db.update({ [`rooms/${roomId}/status`]: 'playing', [`rooms/${roomId}/gameId`]: gameId, [`rooms/${roomId}/vote`]: null, [`rooms/${roomId}/startedAt`]: Date.now() });
     await publish(roomId, state);
     await logAction(roomId, gameId, { type: 'start', by: room.hostId, players: order.map((p) => p.uid) });
     return gameId;
+  }
+
+  /** 成功出牌後：寫入操作紀錄；遊戲結束就更新房間與結果 */
+  async function afterMove(roomId, out, events, entry) {
+    const jobs = [logAction(roomId, out.state.gameId, entry)];
+    if (out.state.status === 'finished') {
+      jobs.push(
+        db.update({
+          [`rooms/${roomId}/status`]: 'finished',
+          [`gameResults/${roomId}/${out.state.gameId}`]: { ...out.state.winner, mode: out.state.mode, teamMode: out.state.teamMode, trios: out.state.trios, finishedAt: Date.now() },
+        }),
+      );
+    }
+    await Promise.all(jobs);
+    return { version: out.state.version, events: events.map((e) => e.type) };
   }
 
   const logAction = (roomId, gameId, entry) => db.push(`gameActions/${roomId}/${gameId}`, { ...entry, at: Date.now() });
@@ -292,7 +345,7 @@ export function createBackend(db, config) {
     const players = await getPlayers(roomId);
     if (kind === 'restart') return { gameId: await dealNewGame(roomId, room, players) };
     const updates = {};
-    for (const pid of Object.keys(players)) updates[`players/${roomId}/${pid}/ready`] = false;
+    for (const [pid, p] of Object.entries(players)) if (!p.isBot) updates[`players/${roomId}/${pid}/ready`] = false;
     updates[`rooms/${roomId}/status`] = 'lobby';
     updates[`rooms/${roomId}/gameId`] = null;
     updates[`rooms/${roomId}/vote`] = null;
@@ -333,6 +386,17 @@ export function createBackend(db, config) {
           [`privateHands/${roomId}`]: null,
         });
         const seatToken = await addPlayer(roomId, uid, nickname, cleanAvatar(d.avatar), 0, true);
+        const wanted = Array.isArray(d.bots) ? d.bots.slice(0, Math.min(5, settings.maxPlayers - 1)) : [];
+        if (wanted.length) {
+          const list = { [uid]: { nickname, seat: 0 } };
+          const updates = {};
+          for (const b of wanted) {
+            const bot = newBotSeat(list, b?.level);
+            list[bot.uid] = bot;
+            updates[`players/${roomId}/${bot.uid}`] = bot;
+          }
+          await db.update(updates);
+        }
         return { roomId, seatToken };
       }
       throw err('unavailable', '暫時無法建立房間，請稍後再試');
@@ -401,7 +465,7 @@ export function createBackend(db, config) {
         return { left: false, keptSeat: true };
       }
       const updates = { [`players/${roomId}/${uid}`]: null, [`presence/${roomId}/${uid}`]: null, [`serverSecrets/${roomId}/${uid}`]: null };
-      const rest = seatedOrder(players).filter((p) => p.uid !== uid);
+      const rest = humansOf(players).filter((p) => p.uid !== uid);
       if (!rest.length) {
         for (const n of ['rooms', 'players', 'presence', 'serverSecrets', 'gameSaves', 'serverGameState', 'publicGameState', 'privateHands']) updates[`${n}/${roomId}`] = null;
         delete updates[`players/${roomId}/${uid}`];
@@ -486,29 +550,101 @@ export function createBackend(db, config) {
         return r;
       });
       if (out.duplicate) return { duplicate: true, version: out.state.version };
-      const jobs = [
-        logAction(roomId, out.state.gameId, {
-          by: uid,
-          actionId: action.actionId,
-          actionType: action.actionType,
-          slot: action.slot ?? null,
-          targetId: action.targetId ?? null,
-          which: action.which ?? null,
-          clientTs: Number(d.timestamp) || null,
-          version: out.state.version,
-          events: events.map((e) => e.type),
-        }),
-      ];
-      if (out.state.status === 'finished') {
-        jobs.push(
-          db.update({
-            [`rooms/${roomId}/status`]: 'finished',
-            [`gameResults/${roomId}/${out.state.gameId}`]: { ...out.state.winner, mode: out.state.mode, teamMode: out.state.teamMode, trios: out.state.trios, finishedAt: Date.now() },
-          }),
-        );
-      }
-      await Promise.all(jobs);
-      return { version: out.state.version, events: events.map((e) => e.type) };
+      return afterMove(roomId, out, events, {
+        by: uid,
+        actionId: action.actionId,
+        actionType: action.actionType,
+        slot: action.slot ?? null,
+        targetId: action.targetId ?? null,
+        which: action.which ?? null,
+        clientTs: Number(d.timestamp) || null,
+        version: out.state.version,
+        events: events.map((e) => e.type),
+      });
+    },
+
+    /**
+     * 讓輪到的電腦玩家出一步。任何成員都可以呼叫（通常由在線的第一位玩家負責），
+     * 伺服器自己判斷「現在是不是電腦的回合、思考時間到了沒」；時間未到就回傳還要等多久。
+     */
+    async botStep(ctx, d) {
+      const roomId = cleanRoomId(d.roomId);
+      const { room, players } = await requireMember(roomId, ctx.uid);
+      if (room.status !== 'playing') return { idle: true };
+      let events = [];
+      let waitMs = 0;
+      let actor = null;
+      const now = Date.now();
+      const out = await commitState(roomId, (s, mems) => {
+        events = [];
+        waitMs = 0;
+        actor = null;
+        const levelOf = (pid) => cleanLevel(players[pid]?.level);
+        if (s.status === 'swap' && s.swap) {
+          const pending = s.players.filter((p) => isBotId(p.id) && s.swap.eligibleTeams.includes(p.teamId) && !(p.id in s.swap.choices));
+          if (!pending.length) return { state: s };
+          let st = s;
+          const pub = E.toPublicState(st);
+          for (const p of pending) {
+            const cardId = chooseSwap({ pub, hand: E.toPrivateHand(st, p.id), me: p.id }, levelOf(p.id), botRand);
+            const r = E.applyAction(st, { playerId: p.id, actionType: 'swapChoice', cardId }, { now });
+            st = r.state;
+            events.push(...r.events);
+          }
+          actor = pending.map((p) => p.id).join(',');
+          return { state: st };
+        }
+        if (s.status !== 'playing' || !isBotId(s.turn?.playerId)) return { state: s };
+        const due = Math.max(s.lockedUntil || 0, (s.updatedAt || 0) + botThinkMs(s));
+        if (now < due) {
+          waitMs = due - now;
+          return { state: s };
+        }
+        const bot = s.turn.playerId;
+        const pub = E.toPublicState(s);
+        const move = chooseAction({ pub, hand: E.toPrivateHand(s, bot), me: bot }, mems[bot] || createBotMemory(), levelOf(bot), botRand);
+        if (!move) return { state: s };
+        actor = bot;
+        const r = E.applyAction(s, { ...move, playerId: bot, actionId: `bot-${s.version}-${bot}`, turnId: s.turn.turnId, expectedVersion: s.version }, { now });
+        events = r.events;
+        return r;
+      });
+      if (!actor) return waitMs ? { waitMs } : { idle: true };
+      return afterMove(roomId, out, events, { by: actor, actionType: 'bot', version: out.state.version, events: events.map((e) => e.type) });
+    },
+
+    /** 等待室：房主加入一隻電腦（人數滿了會自動把上限加 1，最多 6 人） */
+    async addBot(ctx, d) {
+      const roomId = cleanRoomId(d.roomId);
+      const { room, players } = await requireHost(roomId, ctx.uid);
+      if (room.status !== 'lobby') throw err('failed-precondition', '遊戲開始後不能加入電腦');
+      const n = Object.keys(players).length;
+      if (n >= 6) throw err('resource-exhausted', '房間最多 6 人');
+      if (Object.values(players).filter((p) => p.isBot).length >= 5) throw err('resource-exhausted', '最多 5 隻電腦');
+      const bot = newBotSeat(players, d.level);
+      const updates = { [`players/${roomId}/${bot.uid}`]: bot };
+      if (n + 1 > room.settings.maxPlayers) updates[`rooms/${roomId}/settings/maxPlayers`] = n + 1;
+      await db.update(updates);
+      return { botId: bot.uid };
+    },
+
+    async removeBot(ctx, d) {
+      const roomId = cleanRoomId(d.roomId);
+      const { room, players } = await requireHost(roomId, ctx.uid);
+      if (room.status !== 'lobby') throw err('failed-precondition', '遊戲開始後不能移除電腦');
+      if (!isBotId(d.botId) || !players[d.botId]?.isBot) throw err('invalid-argument', '找不到這隻電腦');
+      await db.set(`players/${roomId}/${d.botId}`, null);
+      return { ok: true };
+    },
+
+    async setBotLevel(ctx, d) {
+      const roomId = cleanRoomId(d.roomId);
+      const { room, players } = await requireHost(roomId, ctx.uid);
+      if (room.status !== 'lobby') throw err('failed-precondition', '遊戲開始後不能更改電腦強度');
+      if (!isBotId(d.botId) || !players[d.botId]?.isBot) throw err('invalid-argument', '找不到這隻電腦');
+      const level = cleanLevel(d.level);
+      await db.set(`players/${roomId}/${d.botId}/level`, level);
+      return { level };
     },
 
     async pause(ctx, d) {
@@ -524,7 +660,7 @@ export function createBackend(db, config) {
       const presence = await getPresence(roomId);
       await commitState(roomId, (s) => {
         if (s.status !== 'paused') return { state: s };
-        const blockers = blockingPlayers({ ...s, status: s.pause.prevStatus }).filter((pid) => !presence[pid]?.online);
+        const blockers = blockingPlayers({ ...s, status: s.pause.prevStatus }).filter((pid) => !isBotId(pid) && !presence[pid]?.online);
         if (blockers.length) throw err('failed-precondition', '目前回合的玩家仍離線，請等待重新連線或發起結束本局');
         return { state: E.resumeGame(s, { now: Date.now() }) };
       });
@@ -617,7 +753,7 @@ export function createBackend(db, config) {
       const { room, players } = await requireMember(roomId, ctx.uid);
       const presence = await getPresence(roomId);
       const now = Date.now();
-      const online = (pid) => presence[pid]?.online === true;
+      const online = (pid) => players[pid]?.isBot === true || presence[pid]?.online === true;
       const result = { paused: false, resumed: false, hostChanged: false };
 
       // 房主離線超過寬限時間 → 移交給在線玩家
@@ -625,7 +761,7 @@ export function createBackend(db, config) {
       const hp = presence[host];
       const hostOfflineFor = hp ? (hp.online ? 0 : now - (hp.lastChanged || 0)) : now - (players[host]?.joinedAt || now);
       if (!online(host) && hostOfflineFor > CONFIG.hostGraceMs) {
-        const next = seatedOrder(players).find((p) => p.uid !== host && online(p.uid));
+        const next = humansOf(players).find((p) => p.uid !== host && online(p.uid));
         if (next) {
           const r = await db.transaction(`rooms/${roomId}/hostId`, (cur) => (cur === host ? next.uid : undefined));
           if (r.committed) result.hostChanged = next.uid;
@@ -654,7 +790,7 @@ export function createBackend(db, config) {
     async issueRecoveryCode(ctx, d) {
       const roomId = cleanRoomId(d.roomId);
       const { players } = await requireHost(roomId, ctx.uid);
-      if (!players[d.targetUid] || d.targetUid === ctx.uid) throw err('invalid-argument', '請選擇要恢復座位的玩家');
+      if (!players[d.targetUid] || d.targetUid === ctx.uid || players[d.targetUid].isBot) throw err('invalid-argument', '請選擇要恢復座位的玩家');
       // 防作弊：只能替「離線中」的玩家發恢復碼，房主不能藉此接管在線玩家的座位偷看手牌
       if ((await getPresence(roomId))[d.targetUid]?.online === true) throw err('failed-precondition', '這位玩家目前在線上，只能替離線的玩家發恢復碼');
       const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -688,7 +824,7 @@ export function createBackend(db, config) {
         // 恢復碼只能接管離線中的座位（座位權杖是本人自己保存的，不受此限）
         if (oldUid && (await getPresence(roomId))[oldUid]?.online === true) throw err('failed-precondition', '這個座位的玩家目前在線上，無法用恢復碼接管');
       }
-      if (!oldUid || !players[oldUid]) throw err('permission-denied', '恢復碼無效或已過期');
+      if (!oldUid || !players[oldUid] || players[oldUid].isBot) throw err('permission-denied', '恢復碼無效或已過期');
       if (oldUid === uid) return { roomId, same: true };
       if (players[uid]) throw err('failed-precondition', '你目前的身分已經有座位');
 

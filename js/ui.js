@@ -2,7 +2,7 @@
  * 畫面、卡牌插畫與動畫。
  * 安全：所有使用者輸入（暱稱、房間名稱）一律以 textContent 寫入，不使用 innerHTML。
  */
-import { play } from './audio.js?v=e682e9ddb2';
+import { play } from './audio.js?v=a0de64fc6a';
 
 // ---------------------------------------------------------------------------
 // DOM 小工具
@@ -396,6 +396,8 @@ function trioChip(v, size = 'big') {
   return h('div', { class: `sandwich ${size}`, 'aria-label': `數字 ${v} 三明治` }, sandwichArt(v), h('span', { class: 'sandwich-num' }, v));
 }
 
+const LEVEL_TEXT = { easy: '簡單', normal: '普通', hard: '強', expert: '超強' };
+
 function renderOpponent(p, model, ctx, actions) {
   const { pub } = model;
   const person = model.people[p.id] || {};
@@ -443,7 +445,7 @@ function renderOpponent(p, model, ctx, actions) {
       h('span', { class: 'avatar', 'aria-hidden': 'true' }, avatarOf(person.avatar)),
       h('span', { class: 'opp-name' }, person.nickname || '玩家'),
       person.isHost ? h('span', { class: 'crown', title: '房主', 'aria-label': '房主' }, '👑') : null,
-      person.isBot ? h('span', { class: 'tag' }, '電腦') : null,
+      person.isBot ? h('span', { class: `tag bot lv-${person.level || 'normal'}` }, `電腦·${LEVEL_TEXT[person.level] || '普通'}`) : null,
       p.teamId ? h('span', { class: 'tag team', style: { background: TEAM_COLORS[p.teamId] } }, ctx.mateOfMe ? '隊友' : teamLabel(p.teamId)) : null,
       person.online != null ? h('span', { class: `dot ${person.online ? 'on' : 'off'}`, 'aria-label': person.online ? '在線' : '離線' }) : null,
       h('span', { class: 'opp-count', 'aria-hidden': 'true' }, toastArt('back'), `×${hand.count}`),

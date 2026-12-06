@@ -1,8 +1,95 @@
 /**
  * 房間與大廳畫面：首頁、建立房間、等待室、單機練習設定。
  */
-import { h, AVATARS, avatarOf, cardFace, toast, toastArt } from './ui.js?v=e682e9ddb2';
-import * as E from './game-engine.js?v=e682e9ddb2';
+import { h, AVATARS, avatarOf, cardFace, toast, toastArt } from './ui.js?v=a0de64fc6a';
+import * as E from './game-engine.js?v=a0de64fc6a';
+import { LEVELS, LEVEL_LABELS } from './bot.js?v=a0de64fc6a';
+
+export const ONLINE_BOT_NAMES = ['吐司機器人A', '吐司機器人B', '吐司機器人C', '吐司機器人D', '吐司機器人E'];
+
+/** 電腦強度選擇（簡單／普通／強／超強） */
+export function levelPicker(level, onChange, { label = '電腦強度', disabled = false } = {}) {
+  const row = h('div', { class: 'lv-pick', role: 'radiogroup', 'aria-label': label });
+  const paint = (cur) =>
+    row.querySelectorAll('.lv-opt').forEach((b) => {
+      const on = b.dataset.level === cur;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-checked', String(on));
+    });
+  for (const l of LEVELS) {
+    row.append(
+      h('button', {
+        type: 'button',
+        class: `lv-opt lv-${l}`,
+        role: 'radio',
+        'data-level': l,
+        disabled,
+        onclick: () => {
+          paint(l);
+          onChange?.(l);
+        },
+      }, LEVEL_LABELS[l]),
+    );
+  }
+  paint(level);
+  return row;
+}
+
+/** 只顯示強度（非房主看到的） */
+export function levelBadge(level) {
+  return h('span', { class: `lv-badge lv-${level}` }, LEVEL_LABELS[level] || LEVEL_LABELS.normal);
+}
+
+/** − n ＋ 數字調整器 */
+function stepper({ id, value, min, max, unit, allowed, onChange }) {
+  let v = value;
+  const out = h('span', { class: 'step-val', id, 'data-value': v, 'aria-live': 'polite' }, `${v} ${unit}`);
+  const ok = (x) => x >= min && x <= max && (!allowed || allowed().includes(x));
+  const move = (dir) => {
+    let x = v + dir;
+    while (x >= min && x <= max && !ok(x)) x += dir;
+    if (!ok(x)) return;
+    set(x);
+    onChange(v);
+  };
+  const minus = h('button', { type: 'button', class: 'step-btn step-minus', 'aria-label': `減少${unit}`, onclick: () => move(-1) }, '−');
+  const plus = h('button', { type: 'button', class: 'step-btn step-plus', 'aria-label': `增加${unit}`, onclick: () => move(1) }, '＋');
+  const set = (x) => {
+    v = x;
+    out.textContent = `${v} ${unit}`;
+    out.dataset.value = v;
+    minus.disabled = ![...Array(v - min).keys()].some((k) => ok(v - k - 1));
+    plus.disabled = ![...Array(max - v).keys()].some((k) => ok(v + k + 1));
+  };
+  set(v);
+  return { el: h('span', { class: 'stepper' }, minus, out, plus), get: () => v, set, refresh: () => set(v) };
+}
+
+/** 電腦玩家名單：數量調整 + 每隻電腦各自的強度 + 一鍵統一 */
+function botRoster({ count, min, max, allowed, nameOf, idPrefix = 'bot', onChange = () => {} }) {
+  let levels = Array.from({ length: max }, () => 'normal');
+  const rows = h('div', { class: 'bot-rows' });
+  const all = h('select', { id: `${idPrefix}-all-level`, 'aria-label': '全部設為' }, h('option', { value: '' }, '全部設為…'), LEVELS.map((l) => h('option', { value: l }, LEVEL_LABELS[l])));
+  const draw = () => {
+    rows.replaceChildren(
+      ...Array.from({ length: st.get() }, (_, i) =>
+        h('div', { class: 'bot-row', 'data-bot': i }, h('span', { class: 'bot-av', 'aria-hidden': 'true' }, `電${i + 1}`), h('b', { class: 'bot-name' }, nameOf(i)), levelPicker(levels[i], (l) => { levels[i] = l; onChange(); }, { label: `${nameOf(i)}的強度` })),
+      ),
+    );
+    all.parentElement && (all.parentElement.hidden = st.get() === 0);
+  };
+  const st = stepper({ id: `${idPrefix}-count`, value: count, min, max, unit: '隻', allowed, onChange: () => { draw(); onChange(); } });
+  all.addEventListener('change', () => {
+    if (!all.value) return;
+    levels = levels.map(() => all.value);
+    all.value = '';
+    draw();
+    onChange();
+  });
+  const el = h('div', { class: 'bot-roster' }, h('div', { class: 'field-row' }, h('span', { class: 'field-label' }, '電腦玩家'), st.el), rows, h('div', { class: 'bot-all' }, all));
+  draw();
+  return { el, count: () => st.get(), levels: () => levels.slice(0, st.get()), stepper: st, redraw: draw };
+}
 
 export function logo() {
   const el = toastArt('back');
@@ -129,7 +216,7 @@ export function renderHome(root, opts) {
 }
 
 /** 房間設定表單（建立房間與房主修改設定共用） */
-export function settingsForm(initial = {}) {
+export function settingsForm(initial = {}, { withBots = false } = {}) {
   const s = { maxPlayers: 4, mode: 'standard', teamMode: false, turnTimeLimitSec: 0, soundEnabled: true, revealMs: E.DEFAULT_REVEAL_MS, ...initial };
   const name = h('input', { id: 'room-name', type: 'text', maxlength: 20, placeholder: '例如：週五桌遊夜', value: initial.roomName || '' });
   const max = h('select', { id: 'max-players' }, [3, 4, 5, 6].map((n) => h('option', { value: n, selected: s.maxPlayers === n }, `${n} 人`)));
@@ -145,11 +232,40 @@ export function settingsForm(initial = {}) {
   };
   team.addEventListener('change', syncTeam);
   syncTeam();
+
+  // 建立房間：真人上限 + 電腦（總人數 3～6）
+  let humans = null;
+  let roster = null;
+  let summary = null;
+  let valid = () => true;
+  if (withBots) {
+    humans = h('select', { id: 'max-humans' }, [1, 2, 3, 4, 5, 6].map((n) => h('option', { value: n, selected: n === 3 }, `${n} 人`)));
+    summary = h('div', { class: 'mix-summary', id: 'mix-summary', 'aria-live': 'polite' });
+    const total = () => Number(humans.value) + roster.count();
+    valid = () => total() >= 3 && total() <= 6 && (!team.checked || total() === 4 || total() === 6);
+    const paint = () => {
+      const t = total();
+      summary.textContent = valid() ? `本房：真人 ${humans.value} ＋ 電腦 ${roster.count()} ＝ ${t} 人` : t < 3 ? `總人數 ${t} 人：至少需要 3 人` : t > 6 ? `總人數 ${t} 人：最多 6 人` : `團隊模式需要剛好 4 或 6 人（目前 ${t} 人）`;
+      summary.classList.toggle('bad', !valid());
+      [...humans.options].forEach((o) => (o.disabled = Number(o.value) + roster.count() > 6));
+      roster.stepper.refresh();
+      initialOnChange();
+    };
+    let initialOnChange = () => {};
+    roster = botRoster({ count: 0, min: 0, max: 5, allowed: () => [0, 1, 2, 3, 4, 5].filter((n) => n + Number(humans.value) <= 6), nameOf: (i) => ONLINE_BOT_NAMES[i], idPrefix: 'room-bot', onChange: () => paint() });
+    humans.addEventListener('change', paint);
+    team.addEventListener('change', paint);
+    paint();
+    var setOnChange = (fn) => { initialOnChange = fn; fn(); };
+  }
   const el = h(
     'div',
     { class: 'form' },
     field('房間名稱', name),
-    field('玩家人數上限', max),
+    withBots ? field('真人玩家上限', humans) : field('總人數上限（含電腦）', max),
+    withBots ? roster.el : null,
+    withBots ? h('p', { class: 'field-hint' }, '總人數 3～6 人：真人 ＋ 電腦最多 6 人。電腦只看得到公開資訊與自己的手牌。') : null,
+    withBots ? summary : null,
     field('遊戲模式', mode),
     h('label', { class: 'check' }, team, h('span', {}, '團隊模式（兩人一隊，隊友座位相對）')),
     teamHint,
@@ -159,23 +275,27 @@ export function settingsForm(initial = {}) {
   );
   return {
     el,
+    valid,
+    onValidity: (fn) => withBots && setOnChange(fn),
     value: () => ({
       roomName: name.value.trim(),
-      settings: { maxPlayers: Number(max.value), mode: mode.value, teamMode: team.checked, turnTimeLimitSec: Number(limit.value), soundEnabled: sound.checked, revealMs: Number(reveal.value) },
+      settings: { maxPlayers: withBots ? Number(humans.value) + roster.count() : Number(max.value), mode: mode.value, teamMode: team.checked, turnTimeLimitSec: Number(limit.value), soundEnabled: sound.checked, revealMs: Number(reveal.value) },
+      bots: withBots ? roster.levels().map((level) => ({ level })) : undefined,
     }),
   };
 }
 
 export function renderCreate(root, { onSubmit, onBack }) {
-  const form = settingsForm();
+  const form = settingsForm({}, { withBots: true });
   const btn = h('button', { class: 'btn primary block', id: 'btn-create-submit' }, '建立房間');
+  form.onValidity(() => (btn.disabled = !form.valid()));
   btn.addEventListener('click', async () => {
     btn.disabled = true;
     btn.textContent = '建立中…';
     try {
       await onSubmit(form.value());
     } finally {
-      btn.disabled = false;
+      btn.disabled = !form.valid();
       btn.textContent = '建立房間';
     }
   });
@@ -191,7 +311,9 @@ export function renderWaiting(root, m, a) {
   const meP = players[me];
   const n = list.length;
   const s = room.settings;
-  const notReady = list.filter((p) => p.uid !== room.hostId && !p.ready);
+  const notReady = list.filter((p) => p.uid !== room.hostId && !p.ready && !p.isBot);
+  const botCount = list.filter((p) => p.isBot).length;
+  const emptySeats = Math.max(0, s.maxPlayers - n);
   let blocker = '';
   if (n < 3) blocker = '至少需要 3 位玩家';
   else if (s.teamMode && n !== 4 && n !== 6) blocker = '團隊模式需要剛好 4 或 6 位玩家';
@@ -211,7 +333,17 @@ export function renderWaiting(root, m, a) {
         h('div', { class: 'invite' }, h('input', { class: 'invite-url', readonly: true, value: invite, 'aria-label': '邀請連結', onfocus: (e) => e.target.select() })),
         h('div', { class: 'row' }, navigator.share ? h('button', { class: 'btn primary', onclick: a.onShare }, '📤 分享邀請') : null, h('button', { class: 'btn', id: 'btn-copy', onclick: a.onCopy }, '📋 複製連結')),
       ),
-      h('section', { class: 'card-panel' }, h('h2', {}, `玩家 ${n} / ${s.maxPlayers}`), h('p', { class: 'small muted' }, MODE_TEXT(s)), h('ul', { class: 'player-list' }, list.map((p) => {
+      h('section', { class: 'card-panel' }, h('h2', {}, `玩家 ${n} / ${s.maxPlayers}`, botCount ? h('span', { class: 'small muted' }, `（真人 ${n - botCount} ＋ 電腦 ${botCount}）`) : null), h('p', { class: 'small muted' }, MODE_TEXT(s)), h('ul', { class: 'player-list' }, list.map((p) => {
+        if (p.isBot) {
+          return h(
+            'li',
+            { class: 'player bot', 'data-bot': p.uid },
+            h('span', { class: 'avatar' }, avatarOf(p.avatar)),
+            h('span', { class: 'pname' }, p.nickname, h('span', { class: 'tag bot' }, '電腦')),
+            isHost ? levelPicker(p.level || 'normal', (l) => a.onBotLevel(p.uid, l), { label: `${p.nickname}的強度` }) : levelBadge(p.level || 'normal'),
+            isHost ? h('button', { class: 'bot-remove', 'aria-label': `移除${p.nickname}`, onclick: () => a.onRemoveBot(p.uid) }, '✕') : null,
+          );
+        }
         const online = presence?.[p.uid]?.online;
         return h(
           'li',
@@ -221,9 +353,10 @@ export function renderWaiting(root, m, a) {
           p.uid === room.hostId ? h('span', { class: 'crown', 'aria-label': '房主' }, '👑') : null,
           h('span', { class: `dot ${online ? 'on' : 'off'}`, 'aria-label': online ? '在線' : '離線' }),
           h('span', { class: `ready ${p.uid === room.hostId || p.ready ? 'yes' : ''}` }, p.uid === room.hostId ? '房主' : p.ready ? '已準備' : '未準備'),
-          isHost && p.uid !== me && room.status !== 'lobby' ? null : null,
         );
-      }))),
+      }), Array.from({ length: emptySeats }, () => h('li', { class: 'player empty-seat' }, h('span', { class: 'avatar' }, '？'), h('span', { class: 'pname muted' }, '等待真人加入…')))),
+      isHost ? h('button', { class: 'btn small block', id: 'btn-add-bot', disabled: n >= 6 || botCount >= 5, onclick: a.onAddBot }, '🤖 ＋ 加入電腦') : null,
+      h('p', { class: 'small muted' }, '電腦永遠是「已準備」；開局前房主還能改強度或移除電腦。')),
       h(
         'section',
         { class: 'card-panel actions' },
@@ -240,14 +373,18 @@ export function renderWaiting(root, m, a) {
 }
 
 export function renderOfflineSetup(root, { onStart, onBack }) {
-  const bots = h('select', { id: 'bot-count' }, [2, 3, 4, 5].map((n) => h('option', { value: n, selected: n === 3 }, `${n} 位電腦玩家（共 ${n + 1} 人）`)));
-  const mode = h('select', { id: 'off-mode' }, h('option', { value: 'simple' }, '簡易模式'), h('option', { value: 'standard', selected: true }, '標準模式'));
   const team = h('input', { type: 'checkbox', id: 'off-team' });
-  const diff = h('select', { id: 'difficulty' }, h('option', { value: 'easy' }, '簡單'), h('option', { value: 'normal', selected: true }, '普通'));
+  const roster = botRoster({ count: 3, min: 2, max: 5, allowed: () => (team.checked ? [3, 5] : [2, 3, 4, 5]), nameOf: (i) => `電腦 ${i + 1}`, idPrefix: 'bot' });
+  const mode = h('select', { id: 'off-mode' }, h('option', { value: 'simple' }, '簡易模式'), h('option', { value: 'standard', selected: true }, '標準模式'));
+
   const reveal = h('select', { id: 'off-reveal' }, E.REVEAL_CHOICES.map((v) => h('option', { value: v, selected: v === E.DEFAULT_REVEAL_MS }, `${v / 1000} 秒`)));
   const sync = () => {
-    [...bots.options].forEach((o) => (o.disabled = team.checked && !['3', '5'].includes(o.value)));
-    if (team.checked && !['3', '5'].includes(bots.value)) bots.value = '3';
+    const n = roster.count();
+    if (team.checked && n !== 3 && n !== 5) {
+      roster.stepper.set(n < 4 ? 3 : 5);
+      roster.redraw();
+    }
+    roster.stepper.refresh();
   };
   team.addEventListener('change', sync);
   root.replaceChildren(
@@ -259,12 +396,11 @@ export function renderOfflineSetup(root, { onStart, onBack }) {
       h(
         'div',
         { class: 'card-panel form' },
-        field('電腦玩家', bots),
+        roster.el,
         field('遊戲模式', mode),
         h('label', { class: 'check' }, team, h('span', {}, '團隊模式（4 或 6 人）')),
-        field('電腦難度', diff),
         field('翻牌結果展示時間', reveal),
-        h('button', { class: 'btn primary block', id: 'btn-offline-start', onclick: () => onStart({ botCount: Number(bots.value), mode: mode.value, teamMode: team.checked, difficulty: diff.value, revealMs: Number(reveal.value) }) }, '開始練習'),
+        h('button', { class: 'btn primary block', id: 'btn-offline-start', onclick: () => onStart({ botCount: roster.count(), levels: roster.levels(), mode: mode.value, teamMode: team.checked, revealMs: Number(reveal.value) }) }, '開始練習'),
       ),
       h('div', { class: 'card-panel demo-cards', 'aria-hidden': 'true' }, [1, 4, 7, 9, 12].map((v) => cardFace(v, 'mini'))),
     ),

@@ -1081,3 +1081,36 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
 .gd-fig.trio .sandwich.small { width: 32px; height: 32px; }
 .gd-fig.trio .sandwich.small .sandwich-num { font-size: 9px; }
 .gd-fig.trio .card.gd-xs { --card-w: 21px; margin: 0; }
+
+/* 電腦玩家：數量調整、每隻電腦的強度 */
+.field-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0; }
+.stepper { display: inline-flex; align-items: center; gap: 6px; }
+.step-btn { width: 34px; height: 34px; border-radius: 10px; border: 1.5px solid #D9B676; background: #FFFDF7; color: #6B3A12; font-size: 1.1rem; font-weight: 800; cursor: pointer; display: grid; place-items: center; }
+.step-btn:disabled { opacity: .35; cursor: default; }
+.step-val { min-width: 48px; text-align: center; font-weight: 800; color: #6B3A12; }
+.bot-rows { display: grid; gap: 6px; margin: 4px 0; }
+.bot-row { display: flex; align-items: center; gap: 8px; background: #FFFDF7; border: 1px solid #EBD3A4; border-radius: 12px; padding: 6px 8px; flex-wrap: wrap; }
+.bot-av { width: 28px; height: 28px; border-radius: 50%; background: #F3D79B; color: #6B3A12; display: grid; place-items: center; font-size: .72rem; font-weight: 800; flex: none; }
+.bot-name { color: #5A3412; font-size: .92rem; flex: 1 1 auto; min-width: 5em; }
+.lv-pick { display: inline-flex; gap: 4px; margin-left: auto; }
+.lv-opt { font: inherit; font-size: .8rem; padding: 4px 9px; border-radius: 999px; border: 1.5px solid #E0C38D; background: #fff; color: #8C5832; cursor: pointer; line-height: 1.2; }
+.lv-opt.on { background: #B97A2B; border-color: #B97A2B; color: #fff; font-weight: 800; }
+.lv-opt.lv-expert.on { background: #8E3B1F; border-color: #8E3B1F; }
+.lv-opt:disabled { cursor: default; }
+.lv-badge { font-size: .78rem; padding: 3px 9px; border-radius: 999px; background: #B97A2B; color: #fff; font-weight: 800; margin-left: auto; }
+.lv-badge.lv-expert { background: #8E3B1F; }
+.lv-badge.lv-easy, .lv-badge.lv-normal { background: #F3D79B; color: #6B3A12; }
+.bot-all { display: flex; justify-content: flex-end; }
+.bot-all select { width: auto; font-size: .85rem; padding: 4px 8px; }
+.mix-summary { background: #F3D79B; color: #6B3A12; border-radius: 10px; padding: 8px 10px; font-weight: 700; font-size: .92rem; }
+.mix-summary.bad { background: #FBE3DA; color: #8E3B1F; }
+.tag.bot { background: #F3D79B; color: #6B3A12; }
+.tag.bot.lv-hard { background: #B97A2B; color: #fff; }
+.tag.bot.lv-expert { background: #8E3B1F; color: #fff; }
+.player.bot .pname { color: #5A3412; }
+.player .bot-remove { border: 0; background: none; color: #8E3B1F; font-size: 1rem; cursor: pointer; padding: 2px 6px; }
+.player.empty-seat { border-style: dashed; opacity: .7; }
+@media (max-width: 400px) {
+  .lv-opt { padding: 4px 7px; font-size: .76rem; }
+  .bot-row .lv-pick { margin-left: 36px; }
+}

@@ -28,7 +28,9 @@ test('單機練習：自己的手牌只有最大與最小可以點，非自己�
   await page.goto('/');
   await page.locator('#nickname').fill('阿練');
   await page.locator('#btn-offline').click();
-  await page.locator('#bot-count').selectOption('2');
+  await page.locator('.step-minus').click();
+  await expect(page.locator('#bot-count')).toHaveAttribute('data-value', '2');
+  await expect(page.locator('.bot-row')).toHaveCount(2);
   await page.locator('#btn-offline-start').click();
   await expect(page.locator('.hand-card')).toHaveCount(9);
   // 自己回合前：所有翻牌按鈕停用
@@ -59,7 +61,10 @@ for (const vp of [
     await touchTargetsOk(page, 'button:visible:not(.avatar-opt)');
     await page.locator('#nickname').fill('版面測試');
     await page.locator('#btn-offline').click();
-    await page.locator('#bot-count').selectOption('5');
+    await page.locator('.step-plus').click();
+    await page.locator('.step-plus').click();
+    await expect(page.locator('#bot-count')).toHaveAttribute('data-value', '5');
+    await noHorizontalOverflow(page);
     await page.locator('#btn-offline-start').click();
     await expect(page.locator('.g-table')).toBeVisible();
     await noHorizontalOverflow(page);
@@ -88,4 +93,18 @@ test('規則與音效設定：可開啟，設定只存非敏感資料', async ({
   await page.getByRole('button', { name: '清除', exact: true }).click();
   await expect(page.getByText('已清除這台裝置的資料')).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('memory-toast.v1'))).toBeNull();
+});
+
+test('單機練習：每隻電腦可以各自選強度，遊戲中顯示在名牌上', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#nickname').fill('阿強');
+  await page.locator('#btn-offline').click();
+  await page.locator('.bot-row[data-bot="0"] .lv-expert').click();
+  await page.locator('.bot-row[data-bot="1"] .lv-hard').click();
+  await expect(page.locator('.bot-row[data-bot="0"] .lv-expert')).toHaveAttribute('aria-checked', 'true');
+  await page.locator('#bot-all-level').selectOption('easy');
+  await expect(page.locator('.bot-row .lv-easy.on')).toHaveCount(3);
+  await page.locator('.bot-row[data-bot="2"] .lv-expert').click();
+  await page.locator('#btn-offline-start').click();
+  await expect(page.locator('.opp .tag.bot')).toHaveText(['電腦·簡單', '電腦·簡單', '電腦·超強']);
 });

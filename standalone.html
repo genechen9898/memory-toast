@@ -1097,6 +1097,39 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
 .gd-fig.trio .sandwich.small .sandwich-num { font-size: 9px; }
 .gd-fig.trio .card.gd-xs { --card-w: 21px; margin: 0; }
 
+/* 電腦玩家：數量調整、每隻電腦的強度 */
+.field-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0; }
+.stepper { display: inline-flex; align-items: center; gap: 6px; }
+.step-btn { width: 34px; height: 34px; border-radius: 10px; border: 1.5px solid #D9B676; background: #FFFDF7; color: #6B3A12; font-size: 1.1rem; font-weight: 800; cursor: pointer; display: grid; place-items: center; }
+.step-btn:disabled { opacity: .35; cursor: default; }
+.step-val { min-width: 48px; text-align: center; font-weight: 800; color: #6B3A12; }
+.bot-rows { display: grid; gap: 6px; margin: 4px 0; }
+.bot-row { display: flex; align-items: center; gap: 8px; background: #FFFDF7; border: 1px solid #EBD3A4; border-radius: 12px; padding: 6px 8px; flex-wrap: wrap; }
+.bot-av { width: 28px; height: 28px; border-radius: 50%; background: #F3D79B; color: #6B3A12; display: grid; place-items: center; font-size: .72rem; font-weight: 800; flex: none; }
+.bot-name { color: #5A3412; font-size: .92rem; flex: 1 1 auto; min-width: 5em; }
+.lv-pick { display: inline-flex; gap: 4px; margin-left: auto; }
+.lv-opt { font: inherit; font-size: .8rem; padding: 4px 9px; border-radius: 999px; border: 1.5px solid #E0C38D; background: #fff; color: #8C5832; cursor: pointer; line-height: 1.2; }
+.lv-opt.on { background: #B97A2B; border-color: #B97A2B; color: #fff; font-weight: 800; }
+.lv-opt.lv-expert.on { background: #8E3B1F; border-color: #8E3B1F; }
+.lv-opt:disabled { cursor: default; }
+.lv-badge { font-size: .78rem; padding: 3px 9px; border-radius: 999px; background: #B97A2B; color: #fff; font-weight: 800; margin-left: auto; }
+.lv-badge.lv-expert { background: #8E3B1F; }
+.lv-badge.lv-easy, .lv-badge.lv-normal { background: #F3D79B; color: #6B3A12; }
+.bot-all { display: flex; justify-content: flex-end; }
+.bot-all select { width: auto; font-size: .85rem; padding: 4px 8px; }
+.mix-summary { background: #F3D79B; color: #6B3A12; border-radius: 10px; padding: 8px 10px; font-weight: 700; font-size: .92rem; }
+.mix-summary.bad { background: #FBE3DA; color: #8E3B1F; }
+.tag.bot { background: #F3D79B; color: #6B3A12; }
+.tag.bot.lv-hard { background: #B97A2B; color: #fff; }
+.tag.bot.lv-expert { background: #8E3B1F; color: #fff; }
+.player.bot .pname { color: #5A3412; }
+.player .bot-remove { border: 0; background: none; color: #8E3B1F; font-size: 1rem; cursor: pointer; padding: 2px 6px; }
+.player.empty-seat { border-style: dashed; opacity: .7; }
+@media (max-width: 400px) {
+  .lv-opt { padding: 4px 7px; font-size: .76rem; }
+  .bot-row .lv-pick { margin-left: 36px; }
+}
+
 </style>
 </head>
 <body>
@@ -1583,6 +1616,7 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
   function trioChip(v, size = "big") {
     return h("div", { class: `sandwich ${size}`, "aria-label": `\u6578\u5B57 ${v} \u4E09\u660E\u6CBB` }, sandwichArt(v), h("span", { class: "sandwich-num" }, v));
   }
+  var LEVEL_TEXT = { easy: "\u7C21\u55AE", normal: "\u666E\u901A", hard: "\u5F37", expert: "\u8D85\u5F37" };
   function renderOpponent(p, model, ctx2, actions) {
     const { pub } = model;
     const person = model.people[p.id] || {};
@@ -1629,7 +1663,7 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
         h("span", { class: "avatar", "aria-hidden": "true" }, avatarOf(person.avatar)),
         h("span", { class: "opp-name" }, person.nickname || "\u73A9\u5BB6"),
         person.isHost ? h("span", { class: "crown", title: "\u623F\u4E3B", "aria-label": "\u623F\u4E3B" }, "\u{1F451}") : null,
-        person.isBot ? h("span", { class: "tag" }, "\u96FB\u8166") : null,
+        person.isBot ? h("span", { class: `tag bot lv-${person.level || "normal"}` }, `\u96FB\u8166\xB7${LEVEL_TEXT[person.level] || "\u666E\u901A"}`) : null,
         p.teamId ? h("span", { class: "tag team", style: { background: TEAM_COLORS[p.teamId] } }, ctx2.mateOfMe ? "\u968A\u53CB" : teamLabel(p.teamId)) : null,
         person.online != null ? h("span", { class: `dot ${person.online ? "on" : "off"}`, "aria-label": person.online ? "\u5728\u7DDA" : "\u96E2\u7DDA" }) : null,
         h("span", { class: "opp-count", "aria-hidden": "true" }, toastArt("back"), `\xD7${hand.count}`)
@@ -2369,7 +2403,459 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
     };
   }
 
+  // js/bot.js
+  var LEVELS = Object.freeze(["easy", "normal", "hard", "expert"]);
+  var LEVEL_LABELS = Object.freeze({ easy: "\u7C21\u55AE", normal: "\u666E\u901A", hard: "\u5F37", expert: "\u8D85\u5F37" });
+  var cleanLevel = (l) => LEVELS.includes(l) ? l : "normal";
+  function createBotMemory() {
+    return {
+      table: {},
+      // slot -> value
+      handExt: {},
+      // playerId -> { min?: value, max?: value, count }
+      lastSeen: "",
+      // 最後處理過的 turnId + revealed 長度 / lastResult 識別
+      // 強／超強用：每位玩家「排序後第 i 張」是什麼（手牌永遠由小到大排序）
+      hands: {},
+      // playerId -> { count, known: { index: value } }
+      doneSuccess: "",
+      // 已處理過的成功回合（turnId）
+      swapKey: ""
+    };
+  }
+  function observe(memory, pub) {
+    observeHands(memory, pub);
+    for (const [pid, h2] of Object.entries(pub.hands)) {
+      const m = memory.handExt[pid];
+      if (m && m.count !== h2.count) delete memory.handExt[pid];
+    }
+    pub.table.forEach((t) => {
+      if (t.state === "empty") delete memory.table[t.slot];
+    });
+    const learn = (list) => {
+      var _a;
+      for (const r of list) {
+        if (r.source.type === "table") {
+          memory.table[r.source.slot] = r.value;
+        } else {
+          const pid = r.source.playerId;
+          const h2 = pub.hands[pid];
+          if (!h2) continue;
+          const m = (_a = memory.handExt)[pid] || (_a[pid] = { count: h2.count });
+          if (m[r.source.which] == null) m[r.source.which] = r.value;
+        }
+      }
+    };
+    if (pub.lastResult && pub.lastResult.type === "fail") learn(pub.lastResult.revealed);
+    if (pub.turn) learn(pub.turn.revealed);
+    if (pub.lastResult && pub.lastResult.type === "success") {
+      for (const [slot, v] of Object.entries(memory.table)) if (v === pub.lastResult.value) delete memory.table[slot];
+    }
+  }
+  function recall(memory, difficulty, rand) {
+    const forget = difficulty === "easy" ? 0.45 : 0.05;
+    const table = {};
+    for (const [s2, v] of Object.entries(memory.table)) if (rand() >= forget) table[s2] = v;
+    const handExt = {};
+    for (const [pid, m] of Object.entries(memory.handExt)) {
+      const o = {};
+      if (m.min != null && rand() >= forget) o.min = m.min;
+      if (m.max != null && rand() >= forget) o.max = m.max;
+      handExt[pid] = o;
+    }
+    return { table, handExt };
+  }
+  function chooseAction(view, memory, difficulty = "normal", rand = Math.random) {
+    const { pub, hand, me } = view;
+    const legal = legalMoves(pub);
+    if (!legal.length) return null;
+    if (difficulty === "hard" || difficulty === "expert") return strongAction(view, memory, difficulty, rand, legal);
+    const pickRandom = () => legal[Math.floor(rand() * legal.length)];
+    if (difficulty === "easy" && rand() < 0.35) return pickRandom();
+    const mem = recall(memory, difficulty, rand);
+    const revealed = pub.turn.revealed;
+    const usedSources = new Set(revealed.filter((r) => r.source.type === "hand").map((r) => `${r.source.playerId}:${r.source.which}`));
+    const myHidden = hand.cards.filter((c) => !c.revealed).map((c) => c.value);
+    const knownMovesFor = (value) => {
+      const moves = [];
+      if (myHidden.length && myHidden[0] === value) moves.push({ actionType: "revealHand", targetId: me, which: "min", copies: myHidden.filter((v) => v === value).length });
+      else if (myHidden.length && myHidden[myHidden.length - 1] === value) moves.push({ actionType: "revealHand", targetId: me, which: "max", copies: myHidden.filter((v) => v === value).length });
+      for (const [slot, v] of Object.entries(mem.table)) {
+        const t = pub.table[slot];
+        if (v === value && t && t.state === "hidden") moves.push({ actionType: "revealTable", slot: Number(slot), copies: 1 });
+      }
+      for (const [pid, m] of Object.entries(mem.handExt)) {
+        if (pid === me) continue;
+        for (const which2 of ["min", "max"]) {
+          if (m[which2] === value && !usedSources.has(`${pid}:${which2}`) && pub.hands[pid]?.hiddenCount > 0) {
+            moves.push({ actionType: "revealHand", targetId: pid, which: which2, copies: 1 });
+          }
+        }
+      }
+      return moves;
+    };
+    if (revealed.length === 0) {
+      let best = null;
+      for (let v = 1; v <= 12; v++) {
+        const moves = knownMovesFor(v);
+        const total = moves.reduce((s2, m) => s2 + m.copies, 0);
+        const score = total + (v === 7 ? 0.5 : 0);
+        if (moves.length && (!best || score > best.score)) best = { score, total, move: moves[0] };
+      }
+      if (best && best.total >= 2) return strip(best.move);
+      if (myHidden.length) {
+        const minCopies = myHidden.filter((v) => v === myHidden[0]).length;
+        const maxCopies = myHidden.filter((v) => v === myHidden[myHidden.length - 1]).length;
+        if (Math.max(minCopies, maxCopies) >= 2) return { actionType: "revealHand", targetId: me, which: minCopies >= maxCopies ? "min" : "max" };
+      }
+      const unknownSlots2 = pub.table.filter((t) => t.state === "hidden" && mem.table[t.slot] == null);
+      if (unknownSlots2.length) return { actionType: "revealTable", slot: unknownSlots2[Math.floor(rand() * unknownSlots2.length)].slot };
+      if (myHidden.length) return { actionType: "revealHand", targetId: me, which: rand() < 0.5 ? "min" : "max" };
+      return pickRandom();
+    }
+    const target = revealed[0].value;
+    const known = knownMovesFor(target);
+    if (known.length) return strip(known[0]);
+    const which = target <= 6 ? "min" : "max";
+    const unknownSlots = pub.table.filter((t) => t.state === "hidden" && mem.table[t.slot] == null);
+    const others = pub.players.map((p) => p.id).filter((pid) => pid !== me && pub.hands[pid].hiddenCount > 0 && !usedSources.has(`${pid}:${which}`));
+    const plausible = others.filter((pid) => {
+      const m = mem.handExt[pid];
+      if (!m) return true;
+      if (which === "min" && m.min != null) return m.min <= target;
+      if (which === "max" && m.max != null) return m.max >= target;
+      return true;
+    });
+    if (plausible.length && (rand() < 0.6 || !unknownSlots.length)) {
+      return { actionType: "revealHand", targetId: plausible[Math.floor(rand() * plausible.length)], which };
+    }
+    if (unknownSlots.length) return { actionType: "revealTable", slot: unknownSlots[Math.floor(rand() * unknownSlots.length)].slot };
+    return pickRandom();
+  }
+  function strip(m) {
+    const { copies, ...rest } = m;
+    return rest;
+  }
+  function legalMoves(pub) {
+    const out = [];
+    for (const t of pub.table) if (t.state === "hidden") out.push({ actionType: "revealTable", slot: t.slot });
+    for (const p of pub.players) {
+      if (pub.hands[p.id].hiddenCount > 0) {
+        out.push({ actionType: "revealHand", targetId: p.id, which: "min" });
+        out.push({ actionType: "revealHand", targetId: p.id, which: "max" });
+      }
+    }
+    return out;
+  }
+  function chooseSwap(view, difficulty = "normal", rand = Math.random) {
+    const cards = view.hand.cards;
+    if (!cards.length) return null;
+    if (difficulty === "easy" && rand() < 0.5) return null;
+    const counts = {};
+    for (const c of cards) counts[c.value] = (counts[c.value] || 0) + 1;
+    const singles = cards.filter((c) => counts[c.value] === 1);
+    if (!singles.length) return null;
+    return singles[Math.floor(rand() * singles.length)].cardId;
+  }
+  function observeHands(memory, pub) {
+    var _a;
+    memory.hands || (memory.hands = {});
+    const swapKey = pub.lastSwap ? String(pub.lastSwap.at) : "";
+    if (swapKey !== (memory.swapKey || "")) {
+      memory.swapKey = swapKey;
+      memory.hands = {};
+    }
+    const lr = pub.lastResult;
+    if (lr && lr.type === "success" && memory.doneSuccess !== lr.turnId) {
+      memory.doneSuccess = lr.turnId;
+      const removed = {};
+      for (const r of lr.revealed) {
+        if (r.source.type !== "hand") continue;
+        const x = removed[_a = r.source.playerId] || (removed[_a] = { min: 0, max: 0 });
+        x[r.source.which]++;
+      }
+      for (const [pid, x] of Object.entries(removed)) {
+        const k = memory.hands[pid];
+        const h2 = pub.hands[pid];
+        if (!k || !h2 || k.count - x.min - x.max !== h2.count) {
+          delete memory.hands[pid];
+          continue;
+        }
+        const known = {};
+        for (const [i, v] of Object.entries(k.known)) {
+          const idx = Number(i);
+          if (idx < x.min || idx >= k.count - x.max) continue;
+          known[idx - x.min] = v;
+        }
+        memory.hands[pid] = { count: h2.count, known };
+      }
+    }
+    for (const [pid, h2] of Object.entries(pub.hands)) {
+      let k = memory.hands[pid];
+      if (!k || k.count !== h2.count) k = memory.hands[pid] = { count: h2.count, known: {} };
+      for (const r of h2.revealed) k.known[r.index] = r.value;
+    }
+    if (lr && lr.type === "fail") {
+      for (const r of lr.revealed) {
+        if (r.source.type !== "hand") continue;
+        const k = memory.hands[r.source.playerId];
+        if (k && Number.isInteger(r.source.index)) k.known[r.source.index] = r.value;
+      }
+    }
+  }
+  var VALS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+  var isChainPair = (a, b) => a + b === 7 || Math.abs(a - b) === 7;
+  function winsWith(trios, v, mode) {
+    if (v === 7) return true;
+    if (mode === "simple") return trios.length >= 2;
+    return trios.some((t) => isChainPair(t, v));
+  }
+  function strongAction(view, memory, level, rand, legal) {
+    const { pub, hand, me } = view;
+    const expert = level === "expert";
+    const revealed = pub.turn.revealed;
+    const myUnit = pub.teamMode ? pub.players.find((p) => p.id === me)?.teamId : me;
+    const rem = Object.fromEntries(VALS.map((v) => [v, 3]));
+    for (const list of Object.values(pub.trios || {})) for (const v of list) rem[v] -= 3;
+    for (const c of hand.cards) rem[c.value]--;
+    const tableKnown = {};
+    for (const t of pub.table) {
+      if (t.state === "revealed") {
+        tableKnown[t.slot] = t.value;
+        rem[t.value]--;
+      } else if (t.state === "hidden" && memory.table[t.slot] != null) {
+        tableKnown[t.slot] = memory.table[t.slot];
+        rem[memory.table[t.slot]]--;
+      }
+    }
+    const others = {};
+    for (const p of pub.players) {
+      if (p.id === me) continue;
+      const h2 = pub.hands[p.id];
+      const k = memory.hands?.[p.id];
+      const vals = Array.from({ length: h2.count }, (_, i) => k && k.count === h2.count && k.known[i] != null ? k.known[i] : null);
+      for (const r of h2.revealed) vals[r.index] = r.value;
+      const revealedIdx = new Set(h2.revealed.map((r) => r.index));
+      for (const v of vals) if (v != null) rem[v]--;
+      others[p.id] = { vals, revealedIdx };
+    }
+    for (const v of VALS) rem[v] = Math.max(0, rem[v]);
+    const remTotal = VALS.reduce((n, v) => n + rem[v], 0);
+    const probAt = (vals, i, v) => {
+      let lo = 1;
+      let hi = 12;
+      for (let j = i - 1; j >= 0; j--) if (vals[j] != null) {
+        lo = vals[j];
+        break;
+      }
+      for (let j = i + 1; j < vals.length; j++) if (vals[j] != null) {
+        hi = vals[j];
+        break;
+      }
+      if (v < lo || v > hi) return 0;
+      let tot = 0;
+      for (let u = lo; u <= hi; u++) tot += rem[u];
+      return tot ? rem[v] / tot : 0;
+    };
+    const pTable = (v) => remTotal ? rem[v] / remTotal : 0;
+    const myHidden = hand.cards.filter((c) => !c.revealed).map((c) => c.value);
+    function sideSeq(pid, which) {
+      if (pid === me) return (which === "min" ? myHidden : [...myHidden].reverse()).map((v) => ({ v }));
+      const o = others[pid];
+      const idx = o.vals.map((_, i) => i).filter((i) => !o.revealedIdx.has(i));
+      if (which === "max") idx.reverse();
+      return idx.map((i) => ({ v: o.vals[i], i, vals: o.vals }));
+    }
+    const unknownSlots = pub.table.filter((t) => t.state === "hidden" && tableKnown[t.slot] == null).map((t) => t.slot);
+    function planFor(v, need) {
+      const certain = [];
+      const guesses = [];
+      const seen = /* @__PURE__ */ new Set();
+      if (myHidden.length) {
+        const a = myHidden.findIndex((x) => x !== v);
+        const fromMin = a < 0 ? myHidden.length : a;
+        const b = [...myHidden].reverse().findIndex((x) => x !== v);
+        const fromMax = b < 0 ? myHidden.length : b;
+        const total = Math.min(fromMin + fromMax, myHidden.filter((x) => x === v).length);
+        for (let k = 0; k < total; k++) certain.push({ actionType: "revealHand", targetId: me, which: k < fromMin ? "min" : "max" });
+      }
+      for (const p of pub.players) {
+        if (p.id === me || pub.hands[p.id].hiddenCount <= 0) continue;
+        for (const which of ["min", "max"]) {
+          for (const x of sideSeq(p.id, which)) {
+            const key = `${p.id}:${x.i}`;
+            if (seen.has(key)) break;
+            if (x.v === v) {
+              seen.add(key);
+              certain.push({ actionType: "revealHand", targetId: p.id, which });
+              continue;
+            }
+            if (x.v == null) {
+              const pr = probAt(x.vals, x.i, v);
+              if (pr > 0) guesses.push({ move: { actionType: "revealHand", targetId: p.id, which }, p: pr });
+            }
+            break;
+          }
+        }
+      }
+      for (const [slot, val] of Object.entries(tableKnown)) {
+        if (val === v && pub.table[slot].state === "hidden") certain.push({ actionType: "revealTable", slot: Number(slot) });
+      }
+      const pt = pTable(v);
+      if (unknownSlots.length && pt > 0) {
+        const slot = unknownSlots[Math.floor(rand() * unknownSlots.length)];
+        for (let k = 0; k < Math.min(need, unknownSlots.length); k++) guesses.push({ move: { actionType: "revealTable", slot }, p: pt });
+      }
+      guesses.sort((a, b) => b.p - a.p);
+      const missing = Math.max(0, need - certain.length);
+      let prob = 1;
+      for (let k = 0; k < missing; k++) prob *= guesses[k] ? guesses[k].p : 0;
+      return { certain, guesses, prob, next: certain[0] || guesses[0]?.move || null };
+    }
+    const ownTrios = pub.trios?.[myUnit] || [];
+    const danger = /* @__PURE__ */ new Set();
+    if (expert) {
+      for (const [unit, list] of Object.entries(pub.trios || {})) {
+        if (String(unit) === String(myUnit)) continue;
+        for (const v of VALS) if (winsWith(list, v, pub.mode)) danger.add(v);
+      }
+    }
+    const valueOf = (v) => (winsWith(ownTrios, v, pub.mode) ? expert ? 12 : 3 : 1) + (danger.has(v) ? 0.6 : 0);
+    if (revealed.length > 0) {
+      const v = revealed[0].value;
+      const need = 3 - revealed.length;
+      const plan = planFor(v, need);
+      if (expert && plan.certain.length < need && plan.guesses.length) return plan.guesses[0].move;
+      if (plan.next) return plan.next;
+      if (unknownSlots.length) return { actionType: "revealTable", slot: unknownSlots[Math.floor(rand() * unknownSlots.length)] };
+      return legal[Math.floor(rand() * legal.length)];
+    }
+    let best = null;
+    for (const v of VALS) {
+      const plan = planFor(v, 3);
+      if (!plan.certain.length) continue;
+      const score = plan.prob * valueOf(v);
+      if (!best || score > best.score || score === best.score && plan.certain.length > best.plan.certain.length) best = { v, plan, score };
+    }
+    if (best && best.plan.prob >= 0.999) return best.plan.certain[0];
+    let explore = null;
+    if (expert) {
+      const cands = [];
+      if (unknownSlots.length) cands.push({ dist: (v) => pTable(v), move: { actionType: "revealTable", slot: unknownSlots[Math.floor(rand() * unknownSlots.length)] } });
+      for (const p of pub.players) {
+        if (p.id === me || pub.hands[p.id].hiddenCount <= 0) continue;
+        for (const which of ["min", "max"]) {
+          const x = sideSeq(p.id, which)[0];
+          if (x && x.v == null) cands.push({ dist: (v) => probAt(x.vals, x.i, v), move: { actionType: "revealHand", targetId: p.id, which } });
+        }
+      }
+      for (const c of cands) {
+        let ev = 0;
+        for (const v of VALS) {
+          const p = c.dist(v);
+          if (p > 0) ev += p * planFor(v, 2).prob * valueOf(v);
+        }
+        if (!explore || ev > explore.ev) explore = { ev, move: c.move };
+      }
+    } else if (unknownSlots.length) {
+      explore = { ev: 0.15, move: { actionType: "revealTable", slot: unknownSlots[Math.floor(rand() * unknownSlots.length)] } };
+    }
+    if (best && best.score > 0.25 && (!explore || best.score >= explore.ev)) return best.plan.certain[0];
+    if (explore) return explore.move;
+    if (best) return best.plan.certain[0];
+    if (myHidden.length) {
+      const a = myHidden.filter((x) => x === myHidden[0]).length;
+      const b = myHidden.filter((x) => x === myHidden[myHidden.length - 1]).length;
+      return { actionType: "revealHand", targetId: me, which: a >= b ? "min" : "max" };
+    }
+    return legal[Math.floor(rand() * legal.length)];
+  }
+
   // js/room.js
+  var ONLINE_BOT_NAMES = ["\u5410\u53F8\u6A5F\u5668\u4EBAA", "\u5410\u53F8\u6A5F\u5668\u4EBAB", "\u5410\u53F8\u6A5F\u5668\u4EBAC", "\u5410\u53F8\u6A5F\u5668\u4EBAD", "\u5410\u53F8\u6A5F\u5668\u4EBAE"];
+  function levelPicker(level, onChange, { label = "\u96FB\u8166\u5F37\u5EA6", disabled = false } = {}) {
+    const row = h("div", { class: "lv-pick", role: "radiogroup", "aria-label": label });
+    const paint = (cur) => row.querySelectorAll(".lv-opt").forEach((b) => {
+      const on = b.dataset.level === cur;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-checked", String(on));
+    });
+    for (const l of LEVELS) {
+      row.append(
+        h("button", {
+          type: "button",
+          class: `lv-opt lv-${l}`,
+          role: "radio",
+          "data-level": l,
+          disabled,
+          onclick: () => {
+            paint(l);
+            onChange?.(l);
+          }
+        }, LEVEL_LABELS[l])
+      );
+    }
+    paint(level);
+    return row;
+  }
+  function levelBadge(level) {
+    return h("span", { class: `lv-badge lv-${level}` }, LEVEL_LABELS[level] || LEVEL_LABELS.normal);
+  }
+  function stepper({ id, value, min, max, unit, allowed, onChange }) {
+    let v = value;
+    const out = h("span", { class: "step-val", id, "data-value": v, "aria-live": "polite" }, `${v} ${unit}`);
+    const ok = (x) => x >= min && x <= max && (!allowed || allowed().includes(x));
+    const move = (dir) => {
+      let x = v + dir;
+      while (x >= min && x <= max && !ok(x)) x += dir;
+      if (!ok(x)) return;
+      set(x);
+      onChange(v);
+    };
+    const minus = h("button", { type: "button", class: "step-btn step-minus", "aria-label": `\u6E1B\u5C11${unit}`, onclick: () => move(-1) }, "\u2212");
+    const plus = h("button", { type: "button", class: "step-btn step-plus", "aria-label": `\u589E\u52A0${unit}`, onclick: () => move(1) }, "\uFF0B");
+    const set = (x) => {
+      v = x;
+      out.textContent = `${v} ${unit}`;
+      out.dataset.value = v;
+      minus.disabled = ![...Array(v - min).keys()].some((k) => ok(v - k - 1));
+      plus.disabled = ![...Array(max - v).keys()].some((k) => ok(v + k + 1));
+    };
+    set(v);
+    return { el: h("span", { class: "stepper" }, minus, out, plus), get: () => v, set, refresh: () => set(v) };
+  }
+  function botRoster({ count, min, max, allowed, nameOf, idPrefix = "bot", onChange = () => {
+  } }) {
+    let levels = Array.from({ length: max }, () => "normal");
+    const rows = h("div", { class: "bot-rows" });
+    const all = h("select", { id: `${idPrefix}-all-level`, "aria-label": "\u5168\u90E8\u8A2D\u70BA" }, h("option", { value: "" }, "\u5168\u90E8\u8A2D\u70BA\u2026"), LEVELS.map((l) => h("option", { value: l }, LEVEL_LABELS[l])));
+    const draw = () => {
+      rows.replaceChildren(
+        ...Array.from(
+          { length: st.get() },
+          (_, i) => h("div", { class: "bot-row", "data-bot": i }, h("span", { class: "bot-av", "aria-hidden": "true" }, `\u96FB${i + 1}`), h("b", { class: "bot-name" }, nameOf(i)), levelPicker(levels[i], (l) => {
+            levels[i] = l;
+            onChange();
+          }, { label: `${nameOf(i)}\u7684\u5F37\u5EA6` }))
+        )
+      );
+      all.parentElement && (all.parentElement.hidden = st.get() === 0);
+    };
+    const st = stepper({ id: `${idPrefix}-count`, value: count, min, max, unit: "\u96BB", allowed, onChange: () => {
+      draw();
+      onChange();
+    } });
+    all.addEventListener("change", () => {
+      if (!all.value) return;
+      levels = levels.map(() => all.value);
+      all.value = "";
+      draw();
+      onChange();
+    });
+    const el = h("div", { class: "bot-roster" }, h("div", { class: "field-row" }, h("span", { class: "field-label" }, "\u96FB\u8166\u73A9\u5BB6"), st.el), rows, h("div", { class: "bot-all" }, all));
+    draw();
+    return { el, count: () => st.get(), levels: () => levels.slice(0, st.get()), stepper: st, redraw: draw };
+  }
   function logo() {
     const el = toastArt("back");
     el.classList.add("logo-mark");
@@ -2500,7 +2986,7 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
     );
     if (!prefs.nickname) setTimeout(() => nick.focus({ preventScroll: true }), 50);
   }
-  function settingsForm(initial = {}) {
+  function settingsForm(initial = {}, { withBots = false } = {}) {
     const s2 = { maxPlayers: 4, mode: "standard", teamMode: false, turnTimeLimitSec: 0, soundEnabled: true, revealMs: DEFAULT_REVEAL_MS, ...initial };
     const name = h("input", { id: "room-name", type: "text", maxlength: 20, placeholder: "\u4F8B\u5982\uFF1A\u9031\u4E94\u684C\u904A\u591C", value: initial.roomName || "" });
     const max = h("select", { id: "max-players" }, [3, 4, 5, 6].map((n) => h("option", { value: n, selected: s2.maxPlayers === n }, `${n} \u4EBA`)));
@@ -2516,11 +3002,42 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
     };
     team.addEventListener("change", syncTeam);
     syncTeam();
+    let humans = null;
+    let roster = null;
+    let summary = null;
+    let valid = () => true;
+    if (withBots) {
+      humans = h("select", { id: "max-humans" }, [1, 2, 3, 4, 5, 6].map((n) => h("option", { value: n, selected: n === 3 }, `${n} \u4EBA`)));
+      summary = h("div", { class: "mix-summary", id: "mix-summary", "aria-live": "polite" });
+      const total = () => Number(humans.value) + roster.count();
+      valid = () => total() >= 3 && total() <= 6 && (!team.checked || total() === 4 || total() === 6);
+      const paint = () => {
+        const t = total();
+        summary.textContent = valid() ? `\u672C\u623F\uFF1A\u771F\u4EBA ${humans.value} \uFF0B \u96FB\u8166 ${roster.count()} \uFF1D ${t} \u4EBA` : t < 3 ? `\u7E3D\u4EBA\u6578 ${t} \u4EBA\uFF1A\u81F3\u5C11\u9700\u8981 3 \u4EBA` : t > 6 ? `\u7E3D\u4EBA\u6578 ${t} \u4EBA\uFF1A\u6700\u591A 6 \u4EBA` : `\u5718\u968A\u6A21\u5F0F\u9700\u8981\u525B\u597D 4 \u6216 6 \u4EBA\uFF08\u76EE\u524D ${t} \u4EBA\uFF09`;
+        summary.classList.toggle("bad", !valid());
+        [...humans.options].forEach((o) => o.disabled = Number(o.value) + roster.count() > 6);
+        roster.stepper.refresh();
+        initialOnChange();
+      };
+      let initialOnChange = () => {
+      };
+      roster = botRoster({ count: 0, min: 0, max: 5, allowed: () => [0, 1, 2, 3, 4, 5].filter((n) => n + Number(humans.value) <= 6), nameOf: (i) => ONLINE_BOT_NAMES[i], idPrefix: "room-bot", onChange: () => paint() });
+      humans.addEventListener("change", paint);
+      team.addEventListener("change", paint);
+      paint();
+      var setOnChange = (fn) => {
+        initialOnChange = fn;
+        fn();
+      };
+    }
     const el = h(
       "div",
       { class: "form" },
       field("\u623F\u9593\u540D\u7A31", name),
-      field("\u73A9\u5BB6\u4EBA\u6578\u4E0A\u9650", max),
+      withBots ? field("\u771F\u4EBA\u73A9\u5BB6\u4E0A\u9650", humans) : field("\u7E3D\u4EBA\u6578\u4E0A\u9650\uFF08\u542B\u96FB\u8166\uFF09", max),
+      withBots ? roster.el : null,
+      withBots ? h("p", { class: "field-hint" }, "\u7E3D\u4EBA\u6578 3\uFF5E6 \u4EBA\uFF1A\u771F\u4EBA \uFF0B \u96FB\u8166\u6700\u591A 6 \u4EBA\u3002\u96FB\u8166\u53EA\u770B\u5F97\u5230\u516C\u958B\u8CC7\u8A0A\u8207\u81EA\u5DF1\u7684\u624B\u724C\u3002") : null,
+      withBots ? summary : null,
       field("\u904A\u6232\u6A21\u5F0F", mode),
       h("label", { class: "check" }, team, h("span", {}, "\u5718\u968A\u6A21\u5F0F\uFF08\u5169\u4EBA\u4E00\u968A\uFF0C\u968A\u53CB\u5EA7\u4F4D\u76F8\u5C0D\uFF09")),
       teamHint,
@@ -2530,22 +3047,26 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
     );
     return {
       el,
+      valid,
+      onValidity: (fn) => withBots && setOnChange(fn),
       value: () => ({
         roomName: name.value.trim(),
-        settings: { maxPlayers: Number(max.value), mode: mode.value, teamMode: team.checked, turnTimeLimitSec: Number(limit.value), soundEnabled: sound.checked, revealMs: Number(reveal.value) }
+        settings: { maxPlayers: withBots ? Number(humans.value) + roster.count() : Number(max.value), mode: mode.value, teamMode: team.checked, turnTimeLimitSec: Number(limit.value), soundEnabled: sound.checked, revealMs: Number(reveal.value) },
+        bots: withBots ? roster.levels().map((level) => ({ level })) : void 0
       })
     };
   }
   function renderCreate(root2, { onSubmit, onBack }) {
-    const form = settingsForm();
+    const form = settingsForm({}, { withBots: true });
     const btn = h("button", { class: "btn primary block", id: "btn-create-submit" }, "\u5EFA\u7ACB\u623F\u9593");
+    form.onValidity(() => btn.disabled = !form.valid());
     btn.addEventListener("click", async () => {
       btn.disabled = true;
       btn.textContent = "\u5EFA\u7ACB\u4E2D\u2026";
       try {
         await onSubmit(form.value());
       } finally {
-        btn.disabled = false;
+        btn.disabled = !form.valid();
         btn.textContent = "\u5EFA\u7ACB\u623F\u9593";
       }
     });
@@ -2559,7 +3080,9 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
     const meP = players[me];
     const n = list.length;
     const s2 = room.settings;
-    const notReady = list.filter((p) => p.uid !== room.hostId && !p.ready);
+    const notReady = list.filter((p) => p.uid !== room.hostId && !p.ready && !p.isBot);
+    const botCount = list.filter((p) => p.isBot).length;
+    const emptySeats = Math.max(0, s2.maxPlayers - n);
     let blocker = "";
     if (n < 3) blocker = "\u81F3\u5C11\u9700\u8981 3 \u4F4D\u73A9\u5BB6";
     else if (s2.teamMode && n !== 4 && n !== 6) blocker = "\u5718\u968A\u6A21\u5F0F\u9700\u8981\u525B\u597D 4 \u6216 6 \u4F4D\u73A9\u5BB6";
@@ -2578,19 +3101,36 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
           h("div", { class: "invite" }, h("input", { class: "invite-url", readonly: true, value: invite, "aria-label": "\u9080\u8ACB\u9023\u7D50", onfocus: (e) => e.target.select() })),
           h("div", { class: "row" }, navigator.share ? h("button", { class: "btn primary", onclick: a.onShare }, "\u{1F4E4} \u5206\u4EAB\u9080\u8ACB") : null, h("button", { class: "btn", id: "btn-copy", onclick: a.onCopy }, "\u{1F4CB} \u8907\u88FD\u9023\u7D50"))
         ),
-        h("section", { class: "card-panel" }, h("h2", {}, `\u73A9\u5BB6 ${n} / ${s2.maxPlayers}`), h("p", { class: "small muted" }, MODE_TEXT(s2)), h("ul", { class: "player-list" }, list.map((p) => {
-          const online = presence?.[p.uid]?.online;
-          return h(
-            "li",
-            { class: `player ${online ? "" : "offline"}` },
-            h("span", { class: "avatar" }, avatarOf(p.avatar)),
-            h("span", { class: "pname" }, p.nickname, p.uid === me ? h("span", { class: "tag" }, "\u4F60") : null),
-            p.uid === room.hostId ? h("span", { class: "crown", "aria-label": "\u623F\u4E3B" }, "\u{1F451}") : null,
-            h("span", { class: `dot ${online ? "on" : "off"}`, "aria-label": online ? "\u5728\u7DDA" : "\u96E2\u7DDA" }),
-            h("span", { class: `ready ${p.uid === room.hostId || p.ready ? "yes" : ""}` }, p.uid === room.hostId ? "\u623F\u4E3B" : p.ready ? "\u5DF2\u6E96\u5099" : "\u672A\u6E96\u5099"),
-            isHost && p.uid !== me && room.status !== "lobby" ? null : null
-          );
-        }))),
+        h(
+          "section",
+          { class: "card-panel" },
+          h("h2", {}, `\u73A9\u5BB6 ${n} / ${s2.maxPlayers}`, botCount ? h("span", { class: "small muted" }, `\uFF08\u771F\u4EBA ${n - botCount} \uFF0B \u96FB\u8166 ${botCount}\uFF09`) : null),
+          h("p", { class: "small muted" }, MODE_TEXT(s2)),
+          h("ul", { class: "player-list" }, list.map((p) => {
+            if (p.isBot) {
+              return h(
+                "li",
+                { class: "player bot", "data-bot": p.uid },
+                h("span", { class: "avatar" }, avatarOf(p.avatar)),
+                h("span", { class: "pname" }, p.nickname, h("span", { class: "tag bot" }, "\u96FB\u8166")),
+                isHost ? levelPicker(p.level || "normal", (l) => a.onBotLevel(p.uid, l), { label: `${p.nickname}\u7684\u5F37\u5EA6` }) : levelBadge(p.level || "normal"),
+                isHost ? h("button", { class: "bot-remove", "aria-label": `\u79FB\u9664${p.nickname}`, onclick: () => a.onRemoveBot(p.uid) }, "\u2715") : null
+              );
+            }
+            const online = presence?.[p.uid]?.online;
+            return h(
+              "li",
+              { class: `player ${online ? "" : "offline"}` },
+              h("span", { class: "avatar" }, avatarOf(p.avatar)),
+              h("span", { class: "pname" }, p.nickname, p.uid === me ? h("span", { class: "tag" }, "\u4F60") : null),
+              p.uid === room.hostId ? h("span", { class: "crown", "aria-label": "\u623F\u4E3B" }, "\u{1F451}") : null,
+              h("span", { class: `dot ${online ? "on" : "off"}`, "aria-label": online ? "\u5728\u7DDA" : "\u96E2\u7DDA" }),
+              h("span", { class: `ready ${p.uid === room.hostId || p.ready ? "yes" : ""}` }, p.uid === room.hostId ? "\u623F\u4E3B" : p.ready ? "\u5DF2\u6E96\u5099" : "\u672A\u6E96\u5099")
+            );
+          }), Array.from({ length: emptySeats }, () => h("li", { class: "player empty-seat" }, h("span", { class: "avatar" }, "\uFF1F"), h("span", { class: "pname muted" }, "\u7B49\u5F85\u771F\u4EBA\u52A0\u5165\u2026")))),
+          isHost ? h("button", { class: "btn small block", id: "btn-add-bot", disabled: n >= 6 || botCount >= 5, onclick: a.onAddBot }, "\u{1F916} \uFF0B \u52A0\u5165\u96FB\u8166") : null,
+          h("p", { class: "small muted" }, "\u96FB\u8166\u6C38\u9060\u662F\u300C\u5DF2\u6E96\u5099\u300D\uFF1B\u958B\u5C40\u524D\u623F\u4E3B\u9084\u80FD\u6539\u5F37\u5EA6\u6216\u79FB\u9664\u96FB\u8166\u3002")
+        ),
         h(
           "section",
           { class: "card-panel actions" },
@@ -2604,14 +3144,17 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
     );
   }
   function renderOfflineSetup(root2, { onStart, onBack }) {
-    const bots = h("select", { id: "bot-count" }, [2, 3, 4, 5].map((n) => h("option", { value: n, selected: n === 3 }, `${n} \u4F4D\u96FB\u8166\u73A9\u5BB6\uFF08\u5171 ${n + 1} \u4EBA\uFF09`)));
-    const mode = h("select", { id: "off-mode" }, h("option", { value: "simple" }, "\u7C21\u6613\u6A21\u5F0F"), h("option", { value: "standard", selected: true }, "\u6A19\u6E96\u6A21\u5F0F"));
     const team = h("input", { type: "checkbox", id: "off-team" });
-    const diff = h("select", { id: "difficulty" }, h("option", { value: "easy" }, "\u7C21\u55AE"), h("option", { value: "normal", selected: true }, "\u666E\u901A"));
+    const roster = botRoster({ count: 3, min: 2, max: 5, allowed: () => team.checked ? [3, 5] : [2, 3, 4, 5], nameOf: (i) => `\u96FB\u8166 ${i + 1}`, idPrefix: "bot" });
+    const mode = h("select", { id: "off-mode" }, h("option", { value: "simple" }, "\u7C21\u6613\u6A21\u5F0F"), h("option", { value: "standard", selected: true }, "\u6A19\u6E96\u6A21\u5F0F"));
     const reveal = h("select", { id: "off-reveal" }, REVEAL_CHOICES.map((v) => h("option", { value: v, selected: v === DEFAULT_REVEAL_MS }, `${v / 1e3} \u79D2`)));
     const sync = () => {
-      [...bots.options].forEach((o) => o.disabled = team.checked && !["3", "5"].includes(o.value));
-      if (team.checked && !["3", "5"].includes(bots.value)) bots.value = "3";
+      const n = roster.count();
+      if (team.checked && n !== 3 && n !== 5) {
+        roster.stepper.set(n < 4 ? 3 : 5);
+        roster.redraw();
+      }
+      roster.stepper.refresh();
     };
     team.addEventListener("change", sync);
     root2.replaceChildren(
@@ -2623,12 +3166,11 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
         h(
           "div",
           { class: "card-panel form" },
-          field("\u96FB\u8166\u73A9\u5BB6", bots),
+          roster.el,
           field("\u904A\u6232\u6A21\u5F0F", mode),
           h("label", { class: "check" }, team, h("span", {}, "\u5718\u968A\u6A21\u5F0F\uFF084 \u6216 6 \u4EBA\uFF09")),
-          field("\u96FB\u8166\u96E3\u5EA6", diff),
           field("\u7FFB\u724C\u7D50\u679C\u5C55\u793A\u6642\u9593", reveal),
-          h("button", { class: "btn primary block", id: "btn-offline-start", onclick: () => onStart({ botCount: Number(bots.value), mode: mode.value, teamMode: team.checked, difficulty: diff.value, revealMs: Number(reveal.value) }) }, "\u958B\u59CB\u7DF4\u7FD2")
+          h("button", { class: "btn primary block", id: "btn-offline-start", onclick: () => onStart({ botCount: roster.count(), levels: roster.levels(), mode: mode.value, teamMode: team.checked, revealMs: Number(reveal.value) }) }, "\u958B\u59CB\u7DF4\u7FD2")
         ),
         h("div", { class: "card-panel demo-cards", "aria-hidden": "true" }, [1, 4, 7, 9, 12].map((v) => cardFace(v, "mini")))
       )
@@ -2816,150 +3358,6 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
     return [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
   }
 
-  // js/bot.js
-  function createBotMemory() {
-    return {
-      table: {},
-      // slot -> value
-      handExt: {},
-      // playerId -> { min?: value, max?: value, count }
-      lastSeen: ""
-      // 最後處理過的 turnId + revealed 長度 / lastResult 識別
-    };
-  }
-  function observe(memory, pub) {
-    for (const [pid, h2] of Object.entries(pub.hands)) {
-      const m = memory.handExt[pid];
-      if (m && m.count !== h2.count) delete memory.handExt[pid];
-    }
-    pub.table.forEach((t) => {
-      if (t.state === "empty") delete memory.table[t.slot];
-    });
-    const learn = (list) => {
-      var _a;
-      for (const r of list) {
-        if (r.source.type === "table") {
-          memory.table[r.source.slot] = r.value;
-        } else {
-          const pid = r.source.playerId;
-          const h2 = pub.hands[pid];
-          if (!h2) continue;
-          const m = (_a = memory.handExt)[pid] || (_a[pid] = { count: h2.count });
-          if (m[r.source.which] == null) m[r.source.which] = r.value;
-        }
-      }
-    };
-    if (pub.lastResult && pub.lastResult.type === "fail") learn(pub.lastResult.revealed);
-    if (pub.turn) learn(pub.turn.revealed);
-    if (pub.lastResult && pub.lastResult.type === "success") {
-      for (const [slot, v] of Object.entries(memory.table)) if (v === pub.lastResult.value) delete memory.table[slot];
-    }
-  }
-  function recall(memory, difficulty, rand) {
-    const forget = difficulty === "easy" ? 0.45 : 0.05;
-    const table = {};
-    for (const [s2, v] of Object.entries(memory.table)) if (rand() >= forget) table[s2] = v;
-    const handExt = {};
-    for (const [pid, m] of Object.entries(memory.handExt)) {
-      const o = {};
-      if (m.min != null && rand() >= forget) o.min = m.min;
-      if (m.max != null && rand() >= forget) o.max = m.max;
-      handExt[pid] = o;
-    }
-    return { table, handExt };
-  }
-  function chooseAction(view, memory, difficulty = "normal", rand = Math.random) {
-    const { pub, hand, me } = view;
-    const legal = legalMoves(pub);
-    if (!legal.length) return null;
-    const pickRandom = () => legal[Math.floor(rand() * legal.length)];
-    if (difficulty === "easy" && rand() < 0.35) return pickRandom();
-    const mem = recall(memory, difficulty, rand);
-    const revealed = pub.turn.revealed;
-    const usedSources = new Set(revealed.filter((r) => r.source.type === "hand").map((r) => `${r.source.playerId}:${r.source.which}`));
-    const myHidden = hand.cards.filter((c) => !c.revealed).map((c) => c.value);
-    const knownMovesFor = (value) => {
-      const moves = [];
-      if (myHidden.length && myHidden[0] === value) moves.push({ actionType: "revealHand", targetId: me, which: "min", copies: myHidden.filter((v) => v === value).length });
-      else if (myHidden.length && myHidden[myHidden.length - 1] === value) moves.push({ actionType: "revealHand", targetId: me, which: "max", copies: myHidden.filter((v) => v === value).length });
-      for (const [slot, v] of Object.entries(mem.table)) {
-        const t = pub.table[slot];
-        if (v === value && t && t.state === "hidden") moves.push({ actionType: "revealTable", slot: Number(slot), copies: 1 });
-      }
-      for (const [pid, m] of Object.entries(mem.handExt)) {
-        if (pid === me) continue;
-        for (const which2 of ["min", "max"]) {
-          if (m[which2] === value && !usedSources.has(`${pid}:${which2}`) && pub.hands[pid]?.hiddenCount > 0) {
-            moves.push({ actionType: "revealHand", targetId: pid, which: which2, copies: 1 });
-          }
-        }
-      }
-      return moves;
-    };
-    if (revealed.length === 0) {
-      let best = null;
-      for (let v = 1; v <= 12; v++) {
-        const moves = knownMovesFor(v);
-        const total = moves.reduce((s2, m) => s2 + m.copies, 0);
-        const score = total + (v === 7 ? 0.5 : 0);
-        if (moves.length && (!best || score > best.score)) best = { score, total, move: moves[0] };
-      }
-      if (best && best.total >= 2) return strip(best.move);
-      if (myHidden.length) {
-        const minCopies = myHidden.filter((v) => v === myHidden[0]).length;
-        const maxCopies = myHidden.filter((v) => v === myHidden[myHidden.length - 1]).length;
-        if (Math.max(minCopies, maxCopies) >= 2) return { actionType: "revealHand", targetId: me, which: minCopies >= maxCopies ? "min" : "max" };
-      }
-      const unknownSlots2 = pub.table.filter((t) => t.state === "hidden" && mem.table[t.slot] == null);
-      if (unknownSlots2.length) return { actionType: "revealTable", slot: unknownSlots2[Math.floor(rand() * unknownSlots2.length)].slot };
-      if (myHidden.length) return { actionType: "revealHand", targetId: me, which: rand() < 0.5 ? "min" : "max" };
-      return pickRandom();
-    }
-    const target = revealed[0].value;
-    const known = knownMovesFor(target);
-    if (known.length) return strip(known[0]);
-    const which = target <= 6 ? "min" : "max";
-    const unknownSlots = pub.table.filter((t) => t.state === "hidden" && mem.table[t.slot] == null);
-    const others = pub.players.map((p) => p.id).filter((pid) => pid !== me && pub.hands[pid].hiddenCount > 0 && !usedSources.has(`${pid}:${which}`));
-    const plausible = others.filter((pid) => {
-      const m = mem.handExt[pid];
-      if (!m) return true;
-      if (which === "min" && m.min != null) return m.min <= target;
-      if (which === "max" && m.max != null) return m.max >= target;
-      return true;
-    });
-    if (plausible.length && (rand() < 0.6 || !unknownSlots.length)) {
-      return { actionType: "revealHand", targetId: plausible[Math.floor(rand() * plausible.length)], which };
-    }
-    if (unknownSlots.length) return { actionType: "revealTable", slot: unknownSlots[Math.floor(rand() * unknownSlots.length)].slot };
-    return pickRandom();
-  }
-  function strip(m) {
-    const { copies, ...rest } = m;
-    return rest;
-  }
-  function legalMoves(pub) {
-    const out = [];
-    for (const t of pub.table) if (t.state === "hidden") out.push({ actionType: "revealTable", slot: t.slot });
-    for (const p of pub.players) {
-      if (pub.hands[p.id].hiddenCount > 0) {
-        out.push({ actionType: "revealHand", targetId: p.id, which: "min" });
-        out.push({ actionType: "revealHand", targetId: p.id, which: "max" });
-      }
-    }
-    return out;
-  }
-  function chooseSwap(view, difficulty = "normal", rand = Math.random) {
-    const cards = view.hand.cards;
-    if (!cards.length) return null;
-    if (difficulty === "easy" && rand() < 0.5) return null;
-    const counts = {};
-    for (const c of cards) counts[c.value] = (counts[c.value] || 0) + 1;
-    const singles = cards.filter((c) => counts[c.value] === 1);
-    if (!singles.length) return null;
-    return singles[Math.floor(rand() * singles.length)].cardId;
-  }
-
   // js/local-game.js
   var BOT_NAMES = ["\u5C0F\u6A58", "\u963F\u7070", "\u5495\u5495", "\u718A\u718A", "\u5154\u5154"];
   var BOT_AVATARS = ["fox", "cat", "owl", "bear", "rabbit"];
@@ -2973,11 +3371,12 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
     } while (x >= limit);
     return x % n;
   }
-  function createLocalGame({ nickname, avatar, botCount = 3, mode = "standard", teamMode = false, difficulty = "normal", revealMs = DEFAULT_REVEAL_MS, onUpdate, onError }) {
+  function createLocalGame({ nickname, avatar, botCount = 3, mode = "standard", teamMode = false, difficulty = "normal", levels = null, revealMs = DEFAULT_REVEAL_MS, onUpdate, onError }) {
     const me = "me";
     const ids = [me, ...Array.from({ length: botCount }, (_, i) => `bot${i + 1}`)];
     const people = { [me]: { nickname: nickname || "\u6211", avatar, isHost: false } };
-    ids.slice(1).forEach((id, i) => people[id] = { nickname: BOT_NAMES[i], avatar: BOT_AVATARS[i], isBot: true });
+    const levelOf = Object.fromEntries(ids.slice(1).map((id, i) => [id, cleanLevel(levels?.[i] || difficulty)]));
+    ids.slice(1).forEach((id, i) => people[id] = { nickname: BOT_NAMES[i], avatar: BOT_AVATARS[i], isBot: true, level: levelOf[id] });
     let state;
     let memories;
     let timer = null;
@@ -3025,7 +3424,7 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
           const pub = toPublicState(state);
           const bot = pending[0].id;
           try {
-            apply({ playerId: bot, actionType: "swapChoice", cardId: chooseSwap({ pub, hand: toPrivateHand(state, bot), me: bot }, difficulty, rand) });
+            apply({ playerId: bot, actionType: "swapChoice", cardId: chooseSwap({ pub, hand: toPrivateHand(state, bot), me: bot }, levelOf[bot], rand) });
           } catch (e) {
             onError?.(e);
           }
@@ -3039,7 +3438,7 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
       timer = setTimeout(() => {
         if (destroyed || state.turn.playerId !== cur || state.status !== "playing") return;
         const pub = toPublicState(state);
-        const move = chooseAction({ pub, hand: toPrivateHand(state, cur), me: cur }, memories[cur], difficulty, rand);
+        const move = chooseAction({ pub, hand: toPrivateHand(state, cur), me: cur }, memories[cur], levelOf[cur], rand);
         try {
           apply({ ...move, playerId: cur });
         } catch (e) {
@@ -3239,7 +3638,7 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
       onBack: showHome,
       onSubmit: (v) => withNet(async (net) => {
         const p = getPrefs();
-        const r = await net.call("createRoom", { nickname: p.nickname, avatar: p.avatar, roomName: v.roomName, settings: v.settings });
+        const r = await net.call("createRoom", { nickname: p.nickname, avatar: p.avatar, roomName: v.roomName, settings: v.settings, bots: v.bots });
         rememberRoom({ roomId: r.roomId, name: v.roomName, seatToken: r.seatToken });
         enterRoom(r.roomId);
       })
@@ -3301,6 +3700,7 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
     app.local?.destroy();
     app.local = null;
     clearTimeout(app.syncTimer);
+    clearTimeout(app.botTimer);
     clearInterval(app.heartbeat);
     app.roomId = null;
     app.snap = null;
@@ -3320,7 +3720,7 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
     app.heartbeat = setInterval(() => {
       const s2 = app.snap;
       if (!s2?.players) return;
-      const anyOffline = Object.keys(s2.players).some((pid) => !s2.presence?.[pid]?.online);
+      const anyOffline = Object.values(s2.players).some((p) => !p.isBot && !s2.presence?.[p.uid]?.online);
       if (anyOffline && isSyncLeader(s2)) scheduleSync(0);
       checkTimeout();
     }, 2e4);
@@ -3353,7 +3753,7 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
       setUrlRoom(null);
       return showHome();
     }
-    const pres = Object.keys(snap.players).map((pid) => `${pid}:${snap.presence?.[pid]?.online ? 1 : 0}`).join("|");
+    const pres = Object.values(snap.players).filter((p) => !p.isBot).map((p) => `${p.uid}:${snap.presence?.[p.uid]?.online ? 1 : 0}`).join("|");
     if (pres !== app.lastPresence) {
       if (app.lastPresence && isSyncLeader(snap)) scheduleSync();
       app.lastPresence = pres;
@@ -3374,10 +3774,36 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
     }
     app.gameView.render(onlineModel(snap));
     checkTimeout();
+    scheduleBotStep();
+  }
+  function scheduleBotStep(extraDelay = 0) {
+    clearTimeout(app.botTimer);
+    const s2 = app.snap;
+    const pub = s2?.pub;
+    if (!pub || !s2.players) return;
+    const isBot = (pid) => !!s2.players[pid]?.isBot;
+    let botTurn = false;
+    if (pub.status === "playing" && isBot(pub.turn?.playerId)) botTurn = true;
+    if (pub.status === "swap" && pub.swap) botTurn = Object.entries(pub.swap.submitted || {}).some(([pid, done]) => !done && isBot(pid));
+    if (!botTurn) return;
+    const think = pub.turn?.revealed?.length ? 900 : 1300;
+    const due = Math.max(pub.lockedUntil || 0, (pub.updatedAt || 0) + think);
+    const wait = Math.max(0, due - app.net.serverNow()) + 60 + extraDelay + (isSyncLeader(s2) ? 0 : 2500);
+    const roomId = app.roomId;
+    const version = pub.version;
+    app.botTimer = setTimeout(async () => {
+      if (app.roomId !== roomId || app.snap?.pub?.version !== version) return;
+      try {
+        const r = await app.net.call("botStep", { roomId });
+        if (r?.waitMs && app.snap?.pub?.version === version) scheduleBotStep(Math.min(r.waitMs, 5e3));
+      } catch {
+        if (app.snap?.pub?.version === version) scheduleBotStep(1500);
+      }
+    }, wait);
   }
   function peopleFrom(snap) {
     const out = {};
-    for (const [pid, p] of Object.entries(snap.players || {})) out[pid] = { nickname: p.nickname, avatar: p.avatar, online: !!snap.presence?.[pid]?.online, isHost: snap.room.hostId === pid };
+    for (const [pid, p] of Object.entries(snap.players || {})) out[pid] = { nickname: p.nickname, avatar: p.avatar, online: p.isBot ? true : !!snap.presence?.[pid]?.online, isHost: snap.room.hostId === pid, isBot: !!p.isBot, level: p.level };
     return out;
   }
   function onlineModel(snap) {
@@ -3408,6 +3834,9 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
     const call = (op, data = {}) => app.net.call(op, { roomId, ...data }).catch((e) => toast(e.message, "error", 3500));
     return {
       onReady: (ready) => call("setReady", { ready }),
+      onAddBot: () => call("addBot", { level: "normal" }),
+      onRemoveBot: (botId) => call("removeBot", { botId }),
+      onBotLevel: (botId, level) => call("setBotLevel", { botId, level }),
       onStart: () => call("startGame"),
       onCopy: async () => {
         try {

@@ -2,8 +2,8 @@
  * 單機練習模式控制器（完全離線，不使用 Firebase）。
  * 與多人模式共用同一個規則引擎；人類玩家與電腦玩家都只拿到自己的視角。
  */
-import * as E from './game-engine.js?v=e682e9ddb2';
-import { createBotMemory, observe, chooseAction, chooseSwap } from './bot.js?v=e682e9ddb2';
+import * as E from './game-engine.js?v=a0de64fc6a';
+import { createBotMemory, observe, chooseAction, chooseSwap, cleanLevel } from './bot.js?v=a0de64fc6a';
 
 const BOT_NAMES = ['小橘', '阿灰', '咕咕', '熊熊', '兔兔'];
 const BOT_AVATARS = ['fox', 'cat', 'owl', 'bear', 'rabbit'];
@@ -19,11 +19,13 @@ function cryptoRandInt(n) {
   return x % n;
 }
 
-export function createLocalGame({ nickname, avatar, botCount = 3, mode = 'standard', teamMode = false, difficulty = 'normal', revealMs = E.DEFAULT_REVEAL_MS, onUpdate, onError }) {
+export function createLocalGame({ nickname, avatar, botCount = 3, mode = 'standard', teamMode = false, difficulty = 'normal', levels = null, revealMs = E.DEFAULT_REVEAL_MS, onUpdate, onError }) {
   const me = 'me';
   const ids = [me, ...Array.from({ length: botCount }, (_, i) => `bot${i + 1}`)];
   const people = { [me]: { nickname: nickname || '我', avatar, isHost: false } };
-  ids.slice(1).forEach((id, i) => (people[id] = { nickname: BOT_NAMES[i], avatar: BOT_AVATARS[i], isBot: true }));
+  // 每隻電腦各自的強度（沒指定就用 difficulty）
+  const levelOf = Object.fromEntries(ids.slice(1).map((id, i) => [id, cleanLevel(levels?.[i] || difficulty)]));
+  ids.slice(1).forEach((id, i) => (people[id] = { nickname: BOT_NAMES[i], avatar: BOT_AVATARS[i], isBot: true, level: levelOf[id] }));
 
   let state;
   let memories;
@@ -77,7 +79,7 @@ export function createLocalGame({ nickname, avatar, botCount = 3, mode = 'standa
         const pub = E.toPublicState(state);
         const bot = pending[0].id;
         try {
-          apply({ playerId: bot, actionType: 'swapChoice', cardId: chooseSwap({ pub, hand: E.toPrivateHand(state, bot), me: bot }, difficulty, rand) });
+          apply({ playerId: bot, actionType: 'swapChoice', cardId: chooseSwap({ pub, hand: E.toPrivateHand(state, bot), me: bot }, levelOf[bot], rand) });
         } catch (e) {
           onError?.(e);
         }
@@ -92,7 +94,7 @@ export function createLocalGame({ nickname, avatar, botCount = 3, mode = 'standa
       if (destroyed || state.turn.playerId !== cur || state.status !== 'playing') return;
       const pub = E.toPublicState(state);
       // 電腦玩家只拿到：公開狀態 + 自己的手牌 + 自己的記憶
-      const move = chooseAction({ pub, hand: E.toPrivateHand(state, cur), me: cur }, memories[cur], difficulty, rand);
+      const move = chooseAction({ pub, hand: E.toPrivateHand(state, cur), me: cur }, memories[cur], levelOf[cur], rand);
       try {
         apply({ ...move, playerId: cur });
       } catch (e) {
