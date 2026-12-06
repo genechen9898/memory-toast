@@ -18,7 +18,8 @@ export async function newPlayer(browser, testInfo) {
 }
 
 export async function noHorizontalOverflow(page) {
-  const r = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
+  // 手機版改由 .app 內部捲動，所以 .app 的內容寬度也要檢查
+  const r = await page.evaluate(() => ({ sw: Math.max(document.documentElement.scrollWidth, document.querySelector('.app')?.scrollWidth || 0), iw: window.innerWidth }));
   expect(r.sw, `頁面寬 ${r.sw} 超過視窗 ${r.iw}`).toBeLessThanOrEqual(r.iw + 1);
 }
 

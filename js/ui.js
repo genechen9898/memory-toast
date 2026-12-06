@@ -2,7 +2,7 @@
  * 畫面、卡牌插畫與動畫。
  * 安全：所有使用者輸入（暱稱、房間名稱）一律以 textContent 寫入，不使用 innerHTML。
  */
-import { play } from './audio.js?v=5ad8cd3117';
+import { play } from './audio.js?v=f643e49e76';
 
 // ---------------------------------------------------------------------------
 // DOM 小工具
@@ -345,6 +345,7 @@ export function createGameView(root, actions) {
     if (!document.body.classList.contains('in-game')) {
       // 先捲回最上面再鎖住畫面：iOS Chrome 捲動時收起的工具列才會展開，不會在下方留白
       window.scrollTo(0, 0);
+      document.querySelector('.app')?.scrollTo(0, 0);
       syncAppHeight();
       document.body.classList.add('in-game');
     }
@@ -372,6 +373,7 @@ function syncAppHeight() {
   document.documentElement.style.setProperty('--app-h', window.innerHeight + 'px');
 }
 if (typeof window !== 'undefined') {
+  syncAppHeight();
   window.addEventListener('resize', syncAppHeight);
   window.addEventListener('orientationchange', () => setTimeout(syncAppHeight, 300));
   window.visualViewport?.addEventListener('resize', syncAppHeight);

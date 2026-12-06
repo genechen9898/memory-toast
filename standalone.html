@@ -1135,6 +1135,15 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
 /* 吐司卡牌：明確給高度（不只靠 aspect-ratio），舊版 LINE 等 App 內建瀏覽器才不會變成 0 高看不見 */
 .card, .flip, .slot.empty { height: var(--card-w); }
 
+/* 手機：整個網頁本身不捲動，改由 .app 裡面捲。
+   這樣 iOS Chrome / Safari 的工具列不會因為捲動而收起，一進遊戲畫面就剛好貼齊，不留白、不會上下滑 */
+@media (max-width: 719px) {
+  html { height: 100%; overflow: hidden; }
+  body { position: fixed; top: 0; left: 0; right: 0; bottom: auto; height: var(--app-h, 100%); min-height: 0; overflow: hidden; overscroll-behavior: none; }
+  .app { height: 100%; min-height: 0; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  body.in-game .app { overflow: hidden; }
+}
+
 </style>
 </head>
 <body>
@@ -1576,6 +1585,7 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
       root2.replaceChildren(view);
       if (!document.body.classList.contains("in-game")) {
         window.scrollTo(0, 0);
+        document.querySelector(".app")?.scrollTo(0, 0);
         syncAppHeight();
         document.body.classList.add("in-game");
       }
@@ -1595,6 +1605,7 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
     document.documentElement.style.setProperty("--app-h", window.innerHeight + "px");
   }
   if (typeof window !== "undefined") {
+    syncAppHeight();
     window.addEventListener("resize", syncAppHeight);
     window.addEventListener("orientationchange", () => setTimeout(syncAppHeight, 300));
     window.visualViewport?.addEventListener("resize", syncAppHeight);
@@ -3575,6 +3586,7 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
       onPrivacy: showPrivacy
     });
     window.scrollTo(0, 0);
+    document.querySelector(".app")?.scrollTo(0, 0);
   }
   function showPrivacy() {
     const li = (t) => h("li", {}, t);
