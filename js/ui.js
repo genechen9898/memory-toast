@@ -2,7 +2,7 @@
  * 畫面、卡牌插畫與動畫。
  * 安全：所有使用者輸入（暱稱、房間名稱）一律以 textContent 寫入，不使用 innerHTML。
  */
-import { play } from './audio.js?v=f643e49e76';
+import { play } from './audio.js?v=bc87274e83';
 
 // ---------------------------------------------------------------------------
 // DOM 小工具
@@ -377,6 +377,45 @@ if (typeof window !== 'undefined') {
   window.addEventListener('resize', syncAppHeight);
   window.addEventListener('orientationchange', () => setTimeout(syncAppHeight, 300));
   window.visualViewport?.addEventListener('resize', syncAppHeight);
+  lockPageBounce();
+}
+
+/**
+ * 手機：擋住整個頁面的「橡皮筋」回彈。iOS Chrome 會把頁面回彈當成捲動而收起下方工具列，
+ * 造成遊戲畫面下方留白。只有真的還能捲動的區塊（內容區、規則視窗…）在可捲的方向才放行。
+ */
+function lockPageBounce() {
+  const mobile = window.matchMedia?.('(max-width: 719px)');
+  let startY = 0;
+  let startX = 0;
+  const scroller = (el, dy) => {
+    for (; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+      const st = getComputedStyle(el);
+      if (!/(auto|scroll)/.test(st.overflowY) || el.scrollHeight <= el.clientHeight + 1) continue;
+      if (dy > 0 && el.scrollTop > 0) return el; // 往下拉：上面還有內容
+      if (dy < 0 && el.scrollTop + el.clientHeight < el.scrollHeight - 1) return el; // 往上推：下面還有內容
+    }
+    return null;
+  };
+  document.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1) return;
+    startY = e.touches[0].clientY;
+    startX = e.touches[0].clientX;
+  }, { passive: true });
+  document.addEventListener('touchmove', (e) => {
+    if (!mobile?.matches || e.touches.length !== 1 || !e.cancelable) return;
+    const dy = e.touches[0].clientY - startY;
+    const dx = e.touches[0].clientX - startX;
+    if (Math.abs(dx) > Math.abs(dy)) {
+      // 橫向滑動：只有能橫向捲動的元素（例如設定裡的清單）才放行
+      for (let el = e.target; el && el !== document.body; el = el.parentElement) {
+        if (/(auto|scroll)/.test(getComputedStyle(el).overflowX) && el.scrollWidth > el.clientWidth + 1) return;
+      }
+      e.preventDefault();
+      return;
+    }
+    if (!scroller(e.target, dy)) e.preventDefault();
+  }, { passive: false });
 }
 
 function srcKey(r) {

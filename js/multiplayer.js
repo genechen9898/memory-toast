@@ -2,7 +2,7 @@
  * 多人連線：Firebase 匿名驗證 + Realtime Database 即時同步 + 可信任後端（Cloudflare Worker）呼叫。
  * Firebase SDK 以動態 import 從官方 CDN 載入，單機模式不需要網路。
  */
-import { getFirebaseSetup, FIREBASE_SDK_VERSION } from './firebase-config.js?v=f643e49e76';
+import { getFirebaseSetup, FIREBASE_SDK_VERSION } from './firebase-config.js?v=bc87274e83';
 
 const CDN = `https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VERSION}`;
 let conn = null;

@@ -1138,7 +1138,7 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
 /* 手機：整個網頁本身不捲動，改由 .app 裡面捲。
    這樣 iOS Chrome / Safari 的工具列不會因為捲動而收起，一進遊戲畫面就剛好貼齊，不留白、不會上下滑 */
 @media (max-width: 719px) {
-  html { height: 100%; overflow: hidden; }
+  html { height: 100%; overflow: hidden; overscroll-behavior: none; }
   body { position: fixed; top: 0; left: 0; right: 0; bottom: auto; height: var(--app-h, 100%); min-height: 0; overflow: hidden; overscroll-behavior: none; }
   .app { height: 100%; min-height: 0; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
   body.in-game .app { overflow: hidden; }
@@ -1609,6 +1609,39 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
     window.addEventListener("resize", syncAppHeight);
     window.addEventListener("orientationchange", () => setTimeout(syncAppHeight, 300));
     window.visualViewport?.addEventListener("resize", syncAppHeight);
+    lockPageBounce();
+  }
+  function lockPageBounce() {
+    const mobile = window.matchMedia?.("(max-width: 719px)");
+    let startY = 0;
+    let startX = 0;
+    const scroller = (el, dy) => {
+      for (; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+        const st = getComputedStyle(el);
+        if (!/(auto|scroll)/.test(st.overflowY) || el.scrollHeight <= el.clientHeight + 1) continue;
+        if (dy > 0 && el.scrollTop > 0) return el;
+        if (dy < 0 && el.scrollTop + el.clientHeight < el.scrollHeight - 1) return el;
+      }
+      return null;
+    };
+    document.addEventListener("touchstart", (e) => {
+      if (e.touches.length !== 1) return;
+      startY = e.touches[0].clientY;
+      startX = e.touches[0].clientX;
+    }, { passive: true });
+    document.addEventListener("touchmove", (e) => {
+      if (!mobile?.matches || e.touches.length !== 1 || !e.cancelable) return;
+      const dy = e.touches[0].clientY - startY;
+      const dx = e.touches[0].clientX - startX;
+      if (Math.abs(dx) > Math.abs(dy)) {
+        for (let el = e.target; el && el !== document.body; el = el.parentElement) {
+          if (/(auto|scroll)/.test(getComputedStyle(el).overflowX) && el.scrollWidth > el.clientWidth + 1) return;
+        }
+        e.preventDefault();
+        return;
+      }
+      if (!scroller(e.target, dy)) e.preventDefault();
+    }, { passive: false });
   }
   function srcKey(r) {
     return r.source.type === "table" ? `t${r.source.slot}` : `h${r.source.playerId}:${r.source.index}`;
