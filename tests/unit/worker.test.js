@@ -84,3 +84,15 @@ test('Worker：請求內容過大被拒', async () => {
   const r = await worker.fetch(post({ origin: 'https://me.github.io' }, JSON.stringify({ op: 'ping', x: 'a'.repeat(20000) })), env(), {});
   assert.equal(r.status, 400);
 });
+
+test('Worker：同一 IP 呼叫太頻繁時回傳 429，且不會去驗證登入或碰資料庫', async () => {
+  const seen = [];
+  const limiter = (allow) => ({ limit: async ({ key }) => (seen.push(key), { success: allow }) });
+  const blocked = await worker.fetch(post({ origin: 'https://me.github.io', 'cf-connecting-ip': '203.0.113.9' }), env({ IP_LIMITER: limiter(false) }), {});
+  assert.equal(blocked.status, 429);
+  assert.match((await blocked.json()).error.message, /太頻繁/);
+  assert.deepEqual(seen, ['203.0.113.9']);
+  // 沒超過時照常往下走（沒有登入憑證 → 401）
+  const ok = await worker.fetch(post({ origin: 'https://me.github.io', 'cf-connecting-ip': '203.0.113.9' }), env({ IP_LIMITER: limiter(true) }), {});
+  assert.equal(ok.status, 401);
+});

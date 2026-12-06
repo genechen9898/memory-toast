@@ -18,3 +18,16 @@ HOST_GRACE_MS = "60000"
 
 # 加密 Secret（不要寫在這裡）：
 #   npx wrangler secret put FIREBASE_SERVICE_ACCOUNT   ← 貼上服務帳戶 JSON 內容
+
+# 防大量呼叫：Cloudflare 內建限速，超過就回「操作太頻繁」
+# 同一個 IP 每分鐘最多 240 次（同一個 Wi-Fi 可能有好幾位玩家）
+[[ratelimits]]
+name = "IP_LIMITER"
+namespace_id = "1001"
+simple = { limit = 240, period = 60 }
+
+# 同一位玩家每分鐘最多 90 次
+[[ratelimits]]
+name = "USER_LIMITER"
+namespace_id = "1002"
+simple = { limit = 90, period = 60 }

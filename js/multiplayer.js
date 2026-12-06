@@ -2,7 +2,7 @@
  * 多人連線：Firebase 匿名驗證 + Realtime Database 即時同步 + 可信任後端（Cloudflare Worker）呼叫。
  * Firebase SDK 以動態 import 從官方 CDN 載入，單機模式不需要網路。
  */
-import { getFirebaseSetup, FIREBASE_SDK_VERSION } from './firebase-config.js?v=ad13d191e0';
+import { getFirebaseSetup, FIREBASE_SDK_VERSION } from './firebase-config.js?v=3c9406711b';
 
 const CDN = `https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VERSION}`;
 let conn = null;
@@ -64,7 +64,9 @@ async function doConnect() {
       });
       const body = await r.json().catch(() => ({}));
       if (!r.ok || body.error) {
-        const e = new Error(body.error?.message || `伺服器錯誤（${r.status}）`);
+        // 免費額度用完或流量過大時，Cloudflare 會回非 JSON 的錯誤頁
+        const busy = !body.error && (r.status === 429 || r.status === 503);
+        const e = new Error(body.error?.message || (busy ? '目前玩家太多，伺服器忙碌中，請稍後再試' : `伺服器錯誤（${r.status}）`));
         e.code = body.error?.code || 'internal';
         e.details = body.error?.details;
         throw e;
@@ -154,7 +156,7 @@ async function doConnect() {
 function friendlyError(e) {
   const code = String(e?.code || '');
   let message = e?.message || '發生未知錯誤';
-  if (e?.name === 'AbortError' || code.includes('unavailable') || code.includes('deadline-exceeded') || /network|Failed to fetch|Load failed/i.test(message)) message = '網路連線不穩，請稍後再試';
+  if (e?.name === 'AbortError' || code.includes('unavailable') || code.includes('deadline-exceeded') || /network|Failed to fetch|Load failed/i.test(message)) message = '網路連線不穩或伺服器忙碌中，請稍後再試';
   else if (code.includes('internal') && !/[一-鿿]/.test(message)) message = '伺服器暫時無法處理，請稍後再試';
   const err = new Error(message);
   err.code = code;

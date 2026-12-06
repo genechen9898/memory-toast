@@ -1921,7 +1921,8 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
         });
         const body = await r.json().catch(() => ({}));
         if (!r.ok || body.error) {
-          const e = new Error(body.error?.message || `\u4F3A\u670D\u5668\u932F\u8AA4\uFF08${r.status}\uFF09`);
+          const busy = !body.error && (r.status === 429 || r.status === 503);
+          const e = new Error(body.error?.message || (busy ? "\u76EE\u524D\u73A9\u5BB6\u592A\u591A\uFF0C\u4F3A\u670D\u5668\u5FD9\u788C\u4E2D\uFF0C\u8ACB\u7A0D\u5F8C\u518D\u8A66" : `\u4F3A\u670D\u5668\u932F\u8AA4\uFF08${r.status}\uFF09`));
           e.code = body.error?.code || "internal";
           e.details = body.error?.details;
           throw e;
@@ -2003,7 +2004,7 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
   function friendlyError(e) {
     const code = String(e?.code || "");
     let message = e?.message || "\u767C\u751F\u672A\u77E5\u932F\u8AA4";
-    if (e?.name === "AbortError" || code.includes("unavailable") || code.includes("deadline-exceeded") || /network|Failed to fetch|Load failed/i.test(message)) message = "\u7DB2\u8DEF\u9023\u7DDA\u4E0D\u7A69\uFF0C\u8ACB\u7A0D\u5F8C\u518D\u8A66";
+    if (e?.name === "AbortError" || code.includes("unavailable") || code.includes("deadline-exceeded") || /network|Failed to fetch|Load failed/i.test(message)) message = "\u7DB2\u8DEF\u9023\u7DDA\u4E0D\u7A69\u6216\u4F3A\u670D\u5668\u5FD9\u788C\u4E2D\uFF0C\u8ACB\u7A0D\u5F8C\u518D\u8A66";
     else if (code.includes("internal") && !/[一-鿿]/.test(message)) message = "\u4F3A\u670D\u5668\u66AB\u6642\u7121\u6CD5\u8655\u7406\uFF0C\u8ACB\u7A0D\u5F8C\u518D\u8A66";
     const err = new Error(message);
     err.code = code;
@@ -2926,13 +2927,21 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
     const net = app.net;
     app.stopPresence = net.startPresence(roomId, () => scheduleSync(300));
     app.unwatch = net.watchRoom(roomId, (snap) => onSnapshot(roomId, snap));
+    setTimeout(() => {
+      if (app.roomId === roomId && !net.isConnected()) toast("\u76EE\u524D\u9023\u7DDA\u4EBA\u6578\u8F03\u591A\u6216\u7DB2\u8DEF\u4E0D\u7A69\uFF0C\u6B63\u5728\u91CD\u65B0\u9023\u7DDA\u2026", "warn", 5e3);
+    }, 12e3);
     app.heartbeat = setInterval(() => {
       const s2 = app.snap;
       if (!s2?.players) return;
       const anyOffline = Object.keys(s2.players).some((pid) => !s2.presence?.[pid]?.online);
-      if (anyOffline) scheduleSync(0);
+      if (anyOffline && isSyncLeader(s2)) scheduleSync(0);
       checkTimeout();
-    }, 15e3);
+    }, 2e4);
+  }
+  function isSyncLeader(s2) {
+    const me = app.net.uid;
+    const online = Object.values(s2.players).filter((p) => p.uid === me || s2.presence?.[p.uid]?.online).sort((a, b) => a.seat - b.seat);
+    return online[0]?.uid === me;
   }
   function scheduleSync(ms = 800) {
     clearTimeout(app.syncTimer);
@@ -2959,7 +2968,7 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
     }
     const pres = Object.keys(snap.players).map((pid) => `${pid}:${snap.presence?.[pid]?.online ? 1 : 0}`).join("|");
     if (pres !== app.lastPresence) {
-      if (app.lastPresence) scheduleSync();
+      if (app.lastPresence && isSyncLeader(snap)) scheduleSync();
       app.lastPresence = pres;
     }
     rememberRoom({ roomId, name: snap.room.name });

@@ -157,7 +157,16 @@ export function createBackend(db, config) {
   async function requireMember(roomId, uid) {
     const [room, players] = await Promise.all([getRoom(roomId), getPlayers(roomId)]);
     if (!players[uid]) throw err('permission-denied', '你不是這個房間的成員');
+    await touchRoom(roomId, room);
     return { room, players };
+  }
+  /** 有人在玩就延長保存期限：最後活動後 N 天（預設 7 天）沒人玩才刪除。每間房一天最多寫一次。 */
+  async function touchRoom(roomId, room) {
+    const now = Date.now();
+    const target = now + CONFIG.retentionDays * DAY;
+    if (target - room.expiresAt < DAY) return;
+    await db.update({ [`rooms/${roomId}/expiresAt`]: target, [`rooms/${roomId}/lastActiveAt`]: now });
+    room.expiresAt = target;
   }
   async function requireHost(roomId, uid) {
     const c = await requireMember(roomId, uid);
@@ -234,6 +243,8 @@ export function createBackend(db, config) {
     const integrity = E.verifyIntegrity(state);
     if (integrity) throw err('internal', integrity);
     await clearGame(roomId);
+    // 上一局的操作紀錄已無用途，開新局時刪掉以節省資料庫空間
+    await db.set(`gameActions/${roomId}`, null);
     await db.set(`serverGameState/${roomId}`, { v: state.version, gameId, data: JSON.stringify(state), savedAt: Date.now() });
     await db.update({ [`rooms/${roomId}/status`]: 'playing', [`rooms/${roomId}/gameId`]: gameId, [`rooms/${roomId}/vote`]: null, [`rooms/${roomId}/startedAt`]: Date.now() });
     await publish(roomId, state);
@@ -693,17 +704,25 @@ export function createBackend(db, config) {
   /** 每日清除過期房間與舊的速率限制紀錄 */
   async function cleanup() {
     const now = Date.now();
-    const expired = (await db.query('rooms', { orderBy: '"expiresAt"', endAt: String(now), limitToFirst: '200' })) || {};
-    const updates = {};
-    for (const id of Object.keys(expired)) {
-      for (const node of ['rooms', 'players', 'presence', 'publicGameState', 'privateHands', 'serverGameState', 'gameActions', 'gameSaves', 'gameResults', 'serverSecrets', 'recoveryCodes']) updates[`${node}/${id}`] = null;
+    // 一次最多清 200 間，最多跑 10 輪（避免單次執行太久）
+    let removed = 0;
+    for (let round = 0; round < 10; round++) {
+      const expired = (await db.query('rooms', { orderBy: '"expiresAt"', endAt: String(now), limitToFirst: '200' })) || {};
+      const ids = Object.keys(expired);
+      if (!ids.length) break;
+      const updates = {};
+      for (const id of ids) {
+        for (const node of ['rooms', 'players', 'presence', 'publicGameState', 'privateHands', 'serverGameState', 'gameActions', 'gameSaves', 'gameResults', 'serverSecrets', 'recoveryCodes']) updates[`${node}/${id}`] = null;
+      }
+      await db.update(updates);
+      removed += ids.length;
+      if (ids.length < 200) break;
     }
-    await db.update(updates);
     const rl = (await db.get('rateLimits')) || {};
     const rlUpdates = {};
     for (const [k, kinds] of Object.entries(rl)) if (Object.values(kinds).every((x) => now - x.start > DAY)) rlUpdates[`rateLimits/${k}`] = null;
     await db.update(rlUpdates);
-    return { rooms: Object.keys(expired).length };
+    return { rooms: removed };
   }
 
   async function handle(op, ctx, data) {

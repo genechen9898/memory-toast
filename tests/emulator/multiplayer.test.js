@@ -1,7 +1,7 @@
 // 需在 Firebase Emulator 中執行：npm run test:emulator
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import { createClient, cleanupClients, setupGame, act, actionId, adminGet, adminState, adminSetState, expectReject, sleep } from './helpers.js';
+import { createClient, cleanupClients, setupGame, act, actionId, adminGet, adminPut, adminState, adminSetState, expectReject, sleep } from './helpers.js';
 
 after(cleanupClients);
 
@@ -375,4 +375,21 @@ test('速率限制：建立房間與暴力猜測房間代碼', async () => {
     }
   }
   assert.ok(blocked, '連續猜錯代碼後被封鎖');
+});
+
+test('保存期限：最後一次活動後 7 天才過期（有人在玩就自動延長）', async () => {
+  const host = await createClient('keep');
+  const { roomId } = await host.call('createRoom', { nickname: '房主', avatar: 'fox', settings: { maxPlayers: 3 } });
+  const room0 = await adminGet(`rooms/${roomId}`);
+  assert.ok(room0.expiresAt > Date.now() + 6.9 * 86400000, '新房間保存 7 天');
+  // 模擬房間快到期（剩 1 小時）→ 有人操作後延長回 7 天
+  await adminPut(`rooms/${roomId}/expiresAt`, Date.now() + 3600000);
+  await host.call('setReady', { roomId, ready: true });
+  const room1 = await adminGet(`rooms/${roomId}`);
+  assert.ok(room1.expiresAt > Date.now() + 6.9 * 86400000, '活動後延長為 7 天');
+  assert.ok(room1.lastActiveAt > Date.now() - 60000);
+  // 一天內重複操作不會一直寫入
+  await host.call('setReady', { roomId, ready: true });
+  const room2 = await adminGet(`rooms/${roomId}`);
+  assert.equal(room2.expiresAt, room1.expiresAt);
 });

@@ -52,6 +52,9 @@ export default {
     if (!cors['access-control-allow-origin'] && req.headers.get('origin')) return json({ error: { code: 'permission-denied', message: '不允許的來源網站' } }, 403, cors);
 
     try {
+      // 防大量呼叫：先依 IP 限速（在驗證登入與存取資料庫之前就擋下，最省資源）
+      const ip = req.headers.get('cf-connecting-ip') || '';
+      if (env.IP_LIMITER && ip && !(await env.IP_LIMITER.limit({ key: ip })).success) throw new ApiError('resource-exhausted', '操作太頻繁，請稍後再試');
       const len = Number(req.headers.get('content-length') || 0);
       if (len > MAX_BODY) throw new ApiError('invalid-argument', '請求內容過大');
       const text = await req.text();
@@ -72,7 +75,8 @@ export default {
         if (e instanceof AuthError) throw new ApiError('unauthenticated', e.message);
         throw e;
       }
-      const ip = req.headers.get('cf-connecting-ip') || '';
+      // 再依玩家身分限速（同一個人換 IP 也擋得住）
+      if (env.USER_LIMITER && !(await env.USER_LIMITER.limit({ key: uid })).success) throw new ApiError('resource-exhausted', '操作太頻繁，請稍後再試');
       const result = await backend.handle(data.op, { uid, ip }, data);
       return json({ result }, 200, cors);
     } catch (e) {

@@ -1,13 +1,13 @@
 /**
  * 主程式：畫面切換、多人連線流程、單機練習。
  */
-import * as Store from './storage.js?v=ad13d191e0';
-import { installAudioUnlock, setSoundEnabled, play } from './audio.js?v=ad13d191e0';
-import { h, toast, modal, confirmDialog, createGameView, rulesContent, avatarOf } from './ui.js?v=ad13d191e0';
-import { renderHome, renderCreate, renderWaiting, renderOfflineSetup, settingsForm } from './room.js?v=ad13d191e0';
-import { connect, isConfigured, newActionId } from './multiplayer.js?v=ad13d191e0';
-import { getFirebaseSetup } from './firebase-config.js?v=ad13d191e0';
-import { createLocalGame } from './local-game.js?v=ad13d191e0';
+import * as Store from './storage.js?v=3c9406711b';
+import { installAudioUnlock, setSoundEnabled, play } from './audio.js?v=3c9406711b';
+import { h, toast, modal, confirmDialog, createGameView, rulesContent, avatarOf } from './ui.js?v=3c9406711b';
+import { renderHome, renderCreate, renderWaiting, renderOfflineSetup, settingsForm } from './room.js?v=3c9406711b';
+import { connect, isConfigured, newActionId } from './multiplayer.js?v=3c9406711b';
+import { getFirebaseSetup } from './firebase-config.js?v=3c9406711b';
+import { createLocalGame } from './local-game.js?v=3c9406711b';
 
 const root = document.getElementById('app');
 const app = {
@@ -222,14 +222,25 @@ function enterRoom(roomId) {
   const net = app.net;
   app.stopPresence = net.startPresence(roomId, () => scheduleSync(300));
   app.unwatch = net.watchRoom(roomId, (snap) => onSnapshot(roomId, snap));
-  // 有人離線時定期請伺服器檢查（暫停回合、房主移交）
+  // 資料庫同時連線數有上限（免費方案 100 個），滿了會連不上：給玩家清楚的提示
+  setTimeout(() => {
+    if (app.roomId === roomId && !net.isConnected()) toast('目前連線人數較多或網路不穩，正在重新連線…', 'warn', 5000);
+  }, 12000);
+  // 有人離線時定期請伺服器檢查（暫停回合、房主移交）；只由一位玩家代表發送，節省伺服器額度
   app.heartbeat = setInterval(() => {
     const s = app.snap;
     if (!s?.players) return;
     const anyOffline = Object.keys(s.players).some((pid) => !s.presence?.[pid]?.online);
-    if (anyOffline) scheduleSync(0);
+    if (anyOffline && isSyncLeader(s)) scheduleSync(0);
     checkTimeout();
-  }, 15000);
+  }, 20000);
+}
+
+/** 在線玩家中座位最前面的那位負責代表全房間通知伺服器 */
+function isSyncLeader(s) {
+  const me = app.net.uid;
+  const online = Object.values(s.players).filter((p) => p.uid === me || s.presence?.[p.uid]?.online).sort((a, b) => a.seat - b.seat);
+  return online[0]?.uid === me;
 }
 
 function scheduleSync(ms = 800) {
@@ -258,7 +269,7 @@ function onSnapshot(roomId, snap) {
   // 在線狀態改變 → 通知伺服器檢查
   const pres = Object.keys(snap.players).map((pid) => `${pid}:${snap.presence?.[pid]?.online ? 1 : 0}`).join('|');
   if (pres !== app.lastPresence) {
-    if (app.lastPresence) scheduleSync();
+    if (app.lastPresence && isSyncLeader(snap)) scheduleSync();
     app.lastPresence = pres;
   }
   Store.rememberRoom({ roomId, name: snap.room.name });
