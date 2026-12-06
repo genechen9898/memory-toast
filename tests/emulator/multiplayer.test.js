@@ -236,7 +236,11 @@ test('座位恢復：匿名身分遺失後以權杖或一次性恢復碼取回�
   // 舊權杖失效（一次性）
   const thief = await createClient('thief');
   await expectReject(thief.call('claimSeat', { roomId, seatToken: victim.seatToken }), /無效/);
-  // 房主發出一次性恢復碼
+  // 防作弊：房主不能替在線玩家發恢復碼（否則可接管對方座位偷看手牌）
+  await players[2].online(roomId, true);
+  await expectReject(players[0].call('issueRecoveryCode', { roomId, targetUid: players[2].uid }), /在線/);
+  // 玩家離線後，房主發出一次性恢復碼
+  await players[2].online(roomId, false);
   const { code } = await players[0].call('issueRecoveryCode', { roomId, targetUid: players[2].uid });
   assert.match(code, /^[A-Z2-9]{8}$/);
   const fresh2 = await createClient('fresh2');

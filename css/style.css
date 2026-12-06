@@ -821,3 +821,31 @@ input[type=text], select { border: 2px solid var(--line); border-radius: 16px; b
   .g-turn { min-height: 26px; padding: 2px 12px; }
   .game { gap: 4px; }
 }
+
+/* =====================================================================
+   字型：jf open 粉圓精簡版（內部名稱 ToastRound）＋ Fredoka 數字（皆為 SIL OFL，授權見 fonts/）
+   ===================================================================== */
+@font-face { font-family: "ToastRound"; src: url("../fonts/toast-round.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "ToastNum"; src: url("../fonts/fredoka-bold.woff2") format("woff2"); font-display: swap; unicode-range: U+0030-0039; }
+:root { --font-round: "ToastRound", "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", system-ui, sans-serif; }
+/* 粉圓只有一種粗細，不讓瀏覽器硬加粗（會糊掉） */
+body, button, input, select, textarea { font-family: var(--font-round); font-synthesis: none; }
+.card .num, .sandwich-num, .opp-count, .timer, .prog-slot .num { font-family: "ToastNum", var(--font-round); }
+.card .num { -webkit-text-stroke: 0; letter-spacing: -.02em; }
+
+/* =====================================================================
+   背景：牛皮紙早餐包裝紙（吐司、荷包蛋、咖啡杯、早安圖章）
+   ===================================================================== */
+:root { --kraft: #E7CDA0; }
+html, body { background-color: var(--kraft); }
+body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cg fill='%237A4A1E' fill-opacity='.13'%3E%3Ccircle cx='12' cy='18' r='1.2'/%3E%3Ccircle cx='60' cy='9' r='.9'/%3E%3Ccircle cx='150' cy='30' r='1.1'/%3E%3Ccircle cx='205' cy='70' r='.9'/%3E%3Ccircle cx='30' cy='120' r='1'/%3E%3Ccircle cx='118' cy='96' r='.8'/%3E%3Ccircle cx='176' cy='150' r='1.2'/%3E%3Ccircle cx='80' cy='200' r='1'/%3E%3Ccircle cx='196' cy='206' r='.8'/%3E%3Cpath d='M40 60l14 3M130 170l12-4M170 104l-10 6M92 30l9 5' stroke='%237A4A1E' stroke-opacity='.14' stroke-width='1' stroke-linecap='round'/%3E%3C/g%3E%3Cg fill='none' stroke='%237A4A1E' stroke-opacity='.24' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg transform='translate%2826 34%29 rotate%28-10%29'%3E%3Cpath d='M4 40h26q4 0 4-4V18q5-3 4-9-3-8-17-8T4 9q-1 6 4 9v18q0 4 4 4z'/%3E%3Ccircle cx='15' cy='22' r='1.3' fill='%237A4A1E' fill-opacity='.24'/%3E%3Ccircle cx='23' cy='22' r='1.3' fill='%237A4A1E' fill-opacity='.24'/%3E%3Cpath d='M16.5 27q2.5 2.5 5 0'/%3E%3C/g%3E%3Cg transform='translate%28140 48%29 rotate%288%29'%3E%3Cpath d='M4 14q-2-10 10-12 6-6 14 0 12 0 10 12 4 10-8 12-6 6-14 0Q-4 24 4 14z'/%3E%3Ccircle cx='18' cy='14' r='6'/%3E%3C/g%3E%3Cg transform='translate%2892 128%29 rotate%28-6%29'%3E%3Cpath d='M2 6h24v16q0 8-8 8h-8q-8 0-8-8z'/%3E%3Cpath d='M26 10q8 0 8 6t-8 6'/%3E%3Cpath d='M9 -2q-2-4 1-7M16 -2q-2-4 1-7'/%3E%3C/g%3E%3Cg transform='translate%28158 168%29 rotate%28-14%29'%3E%3Ccircle cx='0' cy='0' r='22'/%3E%3Ccircle cx='0' cy='0' r='17' stroke-dasharray='2 3'/%3E%3C/g%3E%3C/g%3E%3Ctext x='158' y='173' transform='rotate%28-14 158 168%29' text-anchor='middle' font-family='sans-serif' font-size='12' font-weight='700' fill='%237A4A1E' fill-opacity='.30'%3E%E6%97%A9%E5%AE%89%3C/text%3E%3Ctext x='34' y='196' transform='rotate%28-4 34 196%29' font-family='sans-serif' font-size='10' font-weight='700' letter-spacing='2' fill='%237A4A1E' fill-opacity='.22'%3EGOOD MORNING%3C/text%3E%3C/svg%3E"); background-size: 220px 220px; background-attachment: scroll; }
+/* 首頁／設定頁：奶油色紙張放在牛皮紙上 */
+.home, .page:not(.center) { border-color: #D9B57C; box-shadow: 0 6px 0 rgba(122, 74, 30, .18), 0 18px 40px rgba(90, 55, 20, .12); }
+/* 遊戲畫面：直接看到牛皮紙，資訊面板維持奶油色 */
+.game { background: transparent; border: 0; box-shadow: none; }
+.opp, .g-hand, .g-trios { background: rgba(255, 252, 244, .96); border-color: #D9B57C; }
+.g-top { background: rgba(255, 252, 244, .92); border: 2px solid #D9B57C; border-radius: 999px; padding: 0 4px 0 14px; }
+.g-turn { background: #FFF8EA; border: 2px solid #D9B57C; }
+.slot.empty, .card.prog.placeholder { border-color: #A9783F; background: rgba(255, 248, 234, .45); }
+.card.prog.placeholder { color: #8A5A2B; }
+.prog-slot:has(.card.face) .prog-src:not(.hand) { background: rgba(255, 248, 234, .92); border-radius: 999px; padding: 1px 7px; color: #6B4420; }

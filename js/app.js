@@ -1,13 +1,13 @@
 /**
  * 主程式：畫面切換、多人連線流程、單機練習。
  */
-import * as Store from './storage.js?v=f52eb43623';
-import { installAudioUnlock, setSoundEnabled, play } from './audio.js?v=f52eb43623';
-import { h, toast, modal, confirmDialog, createGameView, rulesContent, avatarOf } from './ui.js?v=f52eb43623';
-import { renderHome, renderCreate, renderWaiting, renderOfflineSetup, settingsForm } from './room.js?v=f52eb43623';
-import { connect, isConfigured, newActionId } from './multiplayer.js?v=f52eb43623';
-import { getFirebaseSetup } from './firebase-config.js?v=f52eb43623';
-import { createLocalGame } from './local-game.js?v=f52eb43623';
+import * as Store from './storage.js?v=ad13d191e0';
+import { installAudioUnlock, setSoundEnabled, play } from './audio.js?v=ad13d191e0';
+import { h, toast, modal, confirmDialog, createGameView, rulesContent, avatarOf } from './ui.js?v=ad13d191e0';
+import { renderHome, renderCreate, renderWaiting, renderOfflineSetup, settingsForm } from './room.js?v=ad13d191e0';
+import { connect, isConfigured, newActionId } from './multiplayer.js?v=ad13d191e0';
+import { getFirebaseSetup } from './firebase-config.js?v=ad13d191e0';
+import { createLocalGame } from './local-game.js?v=ad13d191e0';
 
 const root = document.getElementById('app');
 const app = {
@@ -40,6 +40,11 @@ function reducedMotion() {
 }
 
 function init() {
+  // 防點擊劫持：GitHub Pages 無法設定 X-Frame-Options，改由程式拒絕被其他網站嵌入
+  if (window.top !== window.self) {
+    root.replaceChildren(h('main', { class: 'page center' }, h('p', {}, '請直接開啟遊戲網址：'), h('a', { href: location.href, target: '_top', rel: 'noopener' }, location.href)));
+    return;
+  }
   applyPrefs();
   installAudioUnlock();
   window.addEventListener('online', () => toast('網路已恢復', 'ok'));
@@ -436,8 +441,10 @@ async function onlineMenu(roomId, k, call, report) {
       if (status === 'playing' || status === 'swap') await call('pause').catch(() => {});
       await call('restoreSave', { saveId: pick }).then(() => toast('已恢復存檔', 'ok')).catch(report);
     } else if (choice === 'code') {
-      const players = Object.values(app.snap.players).filter((p) => p.uid !== app.net.uid);
-      const who = await modal('選擇要恢復座位的玩家', h('p', { class: 'small' }, '恢復碼 10 分鐘內有效、只能使用一次。請私下告訴該玩家。'), [...players.map((p) => ({ label: `${avatarOf(p.avatar)} ${p.nickname}`, value: p.uid })), { label: '取消', value: null, kind: 'ghost' }]);
+      // 只列出離線中的玩家（伺服器也會檢查，避免接管在線玩家的座位）
+      const players = Object.values(app.snap.players).filter((p) => p.uid !== app.net.uid && app.snap.presence?.[p.uid]?.online !== true);
+      if (!players.length) return toast('目前沒有離線的玩家，不需要恢復碼', 'info');
+      const who = await modal('選擇要恢復座位的玩家', h('p', { class: 'small' }, '只能替離線中的玩家發恢復碼。恢復碼 10 分鐘內有效、只能使用一次，請私下告訴該玩家。'), [...players.map((p) => ({ label: `${avatarOf(p.avatar)} ${p.nickname}`, value: p.uid })), { label: '取消', value: null, kind: 'ghost' }]);
       if (!who) return;
       const r = await call('issueRecoveryCode', { targetUid: who }).catch((e) => (report(e), null));
       if (r) modal('座位恢復碼', h('div', {}, h('p', { class: 'recovery-code' }, r.code), h('p', { class: 'small muted' }, '對方在首頁選擇「使用房主給的座位恢復碼」，輸入房間代碼與這組恢復碼。')), [{ label: '完成', value: true, kind: 'primary' }]);

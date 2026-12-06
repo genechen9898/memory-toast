@@ -62,6 +62,7 @@ export default {
       } catch {
         throw new ApiError('invalid-argument', '請求格式錯誤');
       }
+      if (!data || typeof data !== 'object' || Array.isArray(data)) throw new ApiError('invalid-argument', '請求格式錯誤');
       const { backend, emulator } = setup(env);
       const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
       let uid;

@@ -24,10 +24,11 @@ const result = await build({
   ],
 });
 const js = result.outputFiles[0].text.replace(/<\/script/gi, '<\/script');
-const css = readFileSync(new URL('css/style.css', root), 'utf8');
+// 字型直接內嵌（離線版不能連任何網址）
+const css = readFileSync(new URL('css/style.css', root), 'utf8').replace(/url\("\.\.\/fonts\/([\w.-]+\.woff2)"\)/g, (_, f) => `url("data:font/woff2;base64,${readFileSync(new URL(`fonts/${f}`, root)).toString('base64')}")`);
 let html = readFileSync(new URL('index.html', root), 'utf8');
 // 離線版：禁止任何網路連線
-html = html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'">`);
+html = html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; base-uri 'none'">`);
 html = html.replace('<title>記憶烤吐司</title>', '<title>記憶烤吐司（離線預覽版）</title>');
 html = html.replace(/<link rel="stylesheet" href="css\/style\.css(?:\?v=\w+)?">/, () => `<style>\n${css}\n</style>`);
 html = html.replace(/<script type="module" src="js\/app\.js(?:\?v=\w+)?"><\/script>/, () => `<script>\n${js}\n</script>`);

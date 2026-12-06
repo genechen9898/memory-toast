@@ -630,6 +630,8 @@ export function createBackend(db, config) {
       const roomId = cleanRoomId(d.roomId);
       const { players } = await requireHost(roomId, ctx.uid);
       if (!players[d.targetUid] || d.targetUid === ctx.uid) throw err('invalid-argument', '請選擇要恢復座位的玩家');
+      // 防作弊：只能替「離線中」的玩家發恢復碼，房主不能藉此接管在線玩家的座位偷看手牌
+      if ((await getPresence(roomId))[d.targetUid]?.online === true) throw err('failed-precondition', '這位玩家目前在線上，只能替離線的玩家發恢復碼');
       const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
       let code = '';
       for (let i = 0; i < 8; i++) code += alphabet[randInt(alphabet.length)];
@@ -658,6 +660,8 @@ export function createBackend(db, config) {
           return cur ? null : undefined;
         });
         if (entry && entry.expiresAt > Date.now()) oldUid = entry.seatUid;
+        // 恢復碼只能接管離線中的座位（座位權杖是本人自己保存的，不受此限）
+        if (oldUid && (await getPresence(roomId))[oldUid]?.online === true) throw err('failed-precondition', '這個座位的玩家目前在線上，無法用恢復碼接管');
       }
       if (!oldUid || !players[oldUid]) throw err('permission-denied', '恢復碼無效或已過期');
       if (oldUid === uid) return { roomId, same: true };
