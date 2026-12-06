@@ -14,6 +14,7 @@ export const FIREBASE_SDK_VERSION = '13.4.0';
 export const PRODUCTION_CONFIG = {
   apiKey: "AIzaSyCDqqGBB-3r1bv9KRuWcXR3-Iojr9bD8XY",
   authDomain: "memory-toast-763ce.firebaseapp.com",
+  databaseURL: "https://memory-toast-763ce-default-rtdb.asia-southeast1.firebasedatabase.app",
   projectId: "memory-toast-763ce",
   storageBucket: "memory-toast-763ce.firebasestorage.app",
   messagingSenderId: "487636370544",
@@ -22,7 +23,7 @@ export const PRODUCTION_CONFIG = {
 };
 
 /** 可信任後端（Cloudflare Worker）網址：部署後填入，例如 https://memory-toast-api.<你的子網域>.workers.dev */
-export const PRODUCTION_API_URL = 'https://memory-toast-api.YOUR_SUBDOMAIN.workers.dev';
+export const PRODUCTION_API_URL = 'https://memory-toast-api.genechen9898.workers.dev';
 
 /** 本機開發：自動連線 Firebase Emulator Suite（網址加上 ?prod=1 可強制使用正式環境） */
 const EMULATOR_CONFIG = {
