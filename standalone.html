@@ -816,8 +816,9 @@ input[type=text], select { border: 2px solid var(--line); border-radius: 16px; b
   html:has(body.in-game) { overflow: hidden; height: 100%; }
   body.in-game { position: fixed; inset: 0; overflow: hidden; overscroll-behavior: none; touch-action: manipulation; }
   body.in-game .app { padding: 0; height: 100%; }
+  /* 直接撐滿固定的 body（不用 100dvh）：iOS Chrome 的 dvh 會少算底部工具列，造成下方留白、手牌被選單蓋住 */
   body.in-game .game {
-    height: 100vh; height: 100dvh; min-height: 0;
+    height: 100%; min-height: 0;
     overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
   }
   body.in-game .g-menu { position: sticky; bottom: 0; flex: none; }
@@ -1129,6 +1130,9 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
   .lv-opt { padding: 4px 7px; font-size: .76rem; }
   .bot-row .lv-pick { margin-left: 36px; }
 }
+
+/* 吐司卡牌：明確給高度（不只靠 aspect-ratio），舊版 LINE 等 App 內建瀏覽器才不會變成 0 高看不見 */
+.card, .flip, .slot.empty { height: var(--card-w); }
 
 </style>
 </head>

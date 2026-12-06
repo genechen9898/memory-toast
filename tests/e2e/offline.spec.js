@@ -108,3 +108,23 @@ test('單機練習：每隻電腦可以各自選強度，遊戲中顯示在名�
   await page.locator('#btn-offline-start').click();
   await expect(page.locator('.opp .tag.bot')).toHaveText(['電腦·簡單', '電腦·簡單', '電腦·超強']);
 });
+
+// 模擬不支援 aspect-ratio 的舊版內建瀏覽器（例如舊版 LINE），所有吐司、三明治圖示仍要有高度
+test('舊版內建瀏覽器（無 aspect-ratio）：規則圖示與牌桌的吐司都看得到', async ({ page }) => {
+  const noAspect = '*, *::before, *::after { aspect-ratio: auto !important; }';
+  const flat = () => page.evaluate(() => [...document.querySelectorAll('.card, .flip, .sandwich, .slot.empty')]
+    .filter((e) => e.getClientRects().length && getComputedStyle(e).display !== 'none')
+    .map((e) => { const r = e.getBoundingClientRect(); return { c: e.getAttribute('class'), w: Math.round(r.width), h: Math.round(r.height) }; })
+    .filter((x) => x.w > 0 && Math.abs(x.h - x.w) > 2));
+  await page.goto('/');
+  await page.addStyleTag({ content: noAspect });
+  await page.getByRole('button', { name: '📖 遊戲規則' }).click();
+  await expect(page.locator('.gd-fig .card').first()).toBeVisible();
+  expect(await flat(), '規則圖示不可被壓扁或變成 0 高').toEqual([]);
+  await page.getByRole('button', { name: '我知道了' }).click();
+  await page.locator('#nickname').fill('舊瀏覽器');
+  await page.locator('#btn-offline').click();
+  await page.locator('#btn-offline-start').click();
+  await expect(page.locator('.g-table')).toBeVisible();
+  expect(await flat(), '牌桌與手牌的吐司不可被壓扁或變成 0 高').toEqual([]);
+});
