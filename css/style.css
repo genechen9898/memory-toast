@@ -929,3 +929,44 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
 @supports not (paint-order: stroke) {
   .hero-title { -webkit-text-stroke: .06em #6B3A12; }
 }
+
+/* =====================================================================
+   被點名：小吐司放進對手的「最小／最大」框框
+   ===================================================================== */
+.pick .btn.has-picked { background: #FFF3D6; border-color: #E9A93A; box-shadow: 0 2px 0 #C98A2E, 0 0 0 3px rgba(244, 190, 79, .25); padding: 2px; }
+.pick .btn.has-picked:disabled { opacity: 1; }
+.pick-toasts { display: inline-flex; align-items: center; justify-content: center; gap: 2px; }
+.card.pick-mini { --card-w: 26px; filter: drop-shadow(0 1px 2px rgba(120, 70, 20, .25)); animation: pop .35s ease; }
+.pick-toasts:has(> :nth-child(3)) .card.pick-mini { --card-w: 22px; }
+@media (max-width: 719px) {
+  .card.pick-mini { --card-w: 24px; }
+  .pick-toasts:has(> :nth-child(3)) .card.pick-mini { --card-w: 20px; }
+}
+@media (prefers-reduced-motion: reduce) { .card.pick-mini { animation: none; } }
+.card.pick-mini { --card-w: 32px; }
+.pick-toasts:has(> :nth-child(2)) .card.pick-mini { --card-w: 28px; }
+.pick-toasts:has(> :nth-child(3)) .card.pick-mini { --card-w: 22px; }
+@media (max-width: 719px) {
+  .card.pick-mini { --card-w: 30px; }
+  .pick-toasts:has(> :nth-child(2)) .card.pick-mini { --card-w: min(24px, 6.4vw); }
+  .pick-toasts:has(> :nth-child(3)) .card.pick-mini { --card-w: min(17px, 4.6vw); }
+  .pick-toasts { gap: 1px; }
+}
+
+/* =====================================================================
+   輪到誰：那位玩家的框框變成土黃色（自己的回合就是「我的手牌」框）
+   ===================================================================== */
+.opp.turn, .g-hand.my-turn {
+  background: #F3D79B; border: 3px solid #B97A2B;
+  box-shadow: 0 0 0 3px rgba(233, 169, 58, .35), 0 3px 0 rgba(140, 88, 50, .25);
+}
+.opp.turn.team-colored { border-left: 6px solid var(--team, #B97A2B); }
+.opp.turn .opp-name, .g-hand.my-turn h3 { color: #5A3412; }
+.opp.turn .pick .btn:not(.has-picked), .g-hand.my-turn .hand-trios { background-color: #FFF8EA; }
+@media (prefers-reduced-motion: no-preference) {
+  .opp.turn, .g-hand.my-turn { transition: background-color .25s ease, border-color .25s ease; }
+}
+
+/* 非房主：翻牌展示時間反灰 */
+.field.locked select { opacity: .55; cursor: not-allowed; background: #EEE6D6; }
+.lock-note { margin-left: 4px; font-size: .78rem; color: var(--muted); font-weight: 400; }

@@ -2,7 +2,7 @@
  * 畫面、卡牌插畫與動畫。
  * 安全：所有使用者輸入（暱稱、房間名稱）一律以 textContent 寫入，不使用 innerHTML。
  */
-import { play } from './audio.js?v=f89ac5f45d';
+import { play } from './audio.js?v=55e99d4795';
 
 // ---------------------------------------------------------------------------
 // DOM 小工具
@@ -411,10 +411,24 @@ function renderOpponent(p, model, ctx, actions) {
   const canPick = ctx.myTurn && hand.hiddenCount > 0;
   // 本回合被翻開的牌：所有人都看得到是誰的哪一張
   const picked = (ctx.showing ? ctx.showing.revealed : pub.turn?.revealed || []).filter((r) => r.source.type === 'hand' && r.source.playerId === p.id);
-  const actor = ctx.showing ? ctx.showing.playerId : pub.turn?.playerId;
-  const pickedNote = picked.length
-    ? h('div', { class: 'opp-picked', role: 'status' }, h('span', { class: 'who' }, `👉 ${actor === model.me ? '你' : ctx.nameOf(actor)}翻開了${person.nickname || '玩家'}的`), picked.map((r) => h('b', {}, `${r.source.which === 'min' ? '最小' : '最大'}`, h('span', { class: 'pk-s' }, '牌'), ` ${r.value}`)))
-    : null;
+  // 被點名的牌直接放進「最小／最大」框框裡；連續點名就並排好幾張小吐司
+  const pickedVals = { min: [], max: [] };
+  for (const r of picked) pickedVals[r.source.which === 'min' ? 'min' : 'max'].push(r.value);
+  const name = person.nickname || '玩家';
+  const pickBtn = (which) => {
+    const label = which === 'min' ? '最小' : '最大';
+    const vals = pickedVals[which];
+    return h(
+      'button',
+      {
+        class: `btn small ${vals.length ? 'has-picked' : ''}`,
+        disabled: !canPick,
+        'aria-label': `翻開 ${name} 的${label}牌${vals.length ? `（本回合已翻出 ${vals.join('、')}）` : ''}`,
+        onclick: () => actions.reveal({ actionType: 'revealHand', targetId: p.id, which }),
+      },
+      vals.length ? h('span', { class: 'pick-toasts', 'aria-hidden': 'true' }, vals.map((v) => cardFace(v, 'pick-mini'))) : [label, h('span', { class: 'pk-s' }, '牌')],
+    );
+  };
   return h(
     'article',
     { class: `opp ${isTurn ? 'turn' : ''} ${picked.length ? 'picked' : ''} ${person.online === false ? 'offline' : ''}`, style: p.teamId ? { '--team': TEAM_COLORS[p.teamId] } : {}, dataset: { pid: p.id } },
@@ -429,7 +443,6 @@ function renderOpponent(p, model, ctx, actions) {
       person.online != null ? h('span', { class: `dot ${person.online ? 'on' : 'off'}`, 'aria-label': person.online ? '在線' : '離線' }) : null,
       h('span', { class: 'opp-count', 'aria-hidden': 'true' }, toastArt('back'), `×${hand.count}`),
     ),
-    pickedNote,
     h('div', { class: 'mini-hand', 'aria-label': `${hand.count} 張手牌` }, minis.length ? minis : h('span', { class: 'muted small' }, '沒有手牌')),
     h(
       'div',
@@ -438,8 +451,8 @@ function renderOpponent(p, model, ctx, actions) {
       h(
         'div',
         { class: 'pick' },
-        h('button', { class: 'btn small', disabled: !canPick, 'aria-label': `翻開 ${person.nickname || '玩家'} 的最小牌`, onclick: () => actions.reveal({ actionType: 'revealHand', targetId: p.id, which: 'min' }) }, '最小', h('span', { class: 'pk-s' }, '牌')),
-        h('button', { class: 'btn small', disabled: !canPick, 'aria-label': `翻開 ${person.nickname || '玩家'} 的最大牌`, onclick: () => actions.reveal({ actionType: 'revealHand', targetId: p.id, which: 'max' }) }, '最大', h('span', { class: 'pk-s' }, '牌')),
+        pickBtn('min'),
+        pickBtn('max'),
       ),
     ),
     usedThisTurn.size ? null : null,
@@ -513,7 +526,8 @@ function renderMyHand(model, { myTurn, animateKeys, myTrios = [] }, actions) {
   const minId = hidden[0]?.cardId;
   const maxId = hidden[hidden.length - 1]?.cardId;
   const swapping = pub.status === 'swap' && pub.swap.submitted[me] === false;
-  const section = h('section', { class: `g-hand ${swapping ? 'swapping' : ''}`, 'aria-label': '我的手牌' });
+  const isMyTurn = model.pub.status === 'playing' && model.pub.turn?.playerId === model.me;
+  const section = h('section', { class: `g-hand ${swapping ? 'swapping' : ''} ${isMyTurn ? 'my-turn' : ''}`, 'aria-label': isMyTurn ? '我的手牌（輪到你）' : '我的手牌' });
   section.append(
     h(
       'div',

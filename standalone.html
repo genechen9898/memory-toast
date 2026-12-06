@@ -945,6 +945,47 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
   .hero-title { -webkit-text-stroke: .06em #6B3A12; }
 }
 
+/* =====================================================================
+   被點名：小吐司放進對手的「最小／最大」框框
+   ===================================================================== */
+.pick .btn.has-picked { background: #FFF3D6; border-color: #E9A93A; box-shadow: 0 2px 0 #C98A2E, 0 0 0 3px rgba(244, 190, 79, .25); padding: 2px; }
+.pick .btn.has-picked:disabled { opacity: 1; }
+.pick-toasts { display: inline-flex; align-items: center; justify-content: center; gap: 2px; }
+.card.pick-mini { --card-w: 26px; filter: drop-shadow(0 1px 2px rgba(120, 70, 20, .25)); animation: pop .35s ease; }
+.pick-toasts:has(> :nth-child(3)) .card.pick-mini { --card-w: 22px; }
+@media (max-width: 719px) {
+  .card.pick-mini { --card-w: 24px; }
+  .pick-toasts:has(> :nth-child(3)) .card.pick-mini { --card-w: 20px; }
+}
+@media (prefers-reduced-motion: reduce) { .card.pick-mini { animation: none; } }
+.card.pick-mini { --card-w: 32px; }
+.pick-toasts:has(> :nth-child(2)) .card.pick-mini { --card-w: 28px; }
+.pick-toasts:has(> :nth-child(3)) .card.pick-mini { --card-w: 22px; }
+@media (max-width: 719px) {
+  .card.pick-mini { --card-w: 30px; }
+  .pick-toasts:has(> :nth-child(2)) .card.pick-mini { --card-w: min(24px, 6.4vw); }
+  .pick-toasts:has(> :nth-child(3)) .card.pick-mini { --card-w: min(17px, 4.6vw); }
+  .pick-toasts { gap: 1px; }
+}
+
+/* =====================================================================
+   輪到誰：那位玩家的框框變成土黃色（自己的回合就是「我的手牌」框）
+   ===================================================================== */
+.opp.turn, .g-hand.my-turn {
+  background: #F3D79B; border: 3px solid #B97A2B;
+  box-shadow: 0 0 0 3px rgba(233, 169, 58, .35), 0 3px 0 rgba(140, 88, 50, .25);
+}
+.opp.turn.team-colored { border-left: 6px solid var(--team, #B97A2B); }
+.opp.turn .opp-name, .g-hand.my-turn h3 { color: #5A3412; }
+.opp.turn .pick .btn:not(.has-picked), .g-hand.my-turn .hand-trios { background-color: #FFF8EA; }
+@media (prefers-reduced-motion: no-preference) {
+  .opp.turn, .g-hand.my-turn { transition: background-color .25s ease, border-color .25s ease; }
+}
+
+/* 非房主：翻牌展示時間反灰 */
+.field.locked select { opacity: .55; cursor: not-allowed; background: #EEE6D6; }
+.lock-note { margin-left: 4px; font-size: .78rem; color: var(--muted); font-weight: 400; }
+
 </style>
 </head>
 <body>
@@ -1436,8 +1477,23 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
     }
     const canPick = ctx2.myTurn && hand.hiddenCount > 0;
     const picked = (ctx2.showing ? ctx2.showing.revealed : pub.turn?.revealed || []).filter((r) => r.source.type === "hand" && r.source.playerId === p.id);
-    const actor = ctx2.showing ? ctx2.showing.playerId : pub.turn?.playerId;
-    const pickedNote = picked.length ? h("div", { class: "opp-picked", role: "status" }, h("span", { class: "who" }, `\u{1F449} ${actor === model.me ? "\u4F60" : ctx2.nameOf(actor)}\u7FFB\u958B\u4E86${person.nickname || "\u73A9\u5BB6"}\u7684`), picked.map((r) => h("b", {}, `${r.source.which === "min" ? "\u6700\u5C0F" : "\u6700\u5927"}`, h("span", { class: "pk-s" }, "\u724C"), ` ${r.value}`))) : null;
+    const pickedVals = { min: [], max: [] };
+    for (const r of picked) pickedVals[r.source.which === "min" ? "min" : "max"].push(r.value);
+    const name = person.nickname || "\u73A9\u5BB6";
+    const pickBtn = (which) => {
+      const label = which === "min" ? "\u6700\u5C0F" : "\u6700\u5927";
+      const vals = pickedVals[which];
+      return h(
+        "button",
+        {
+          class: `btn small ${vals.length ? "has-picked" : ""}`,
+          disabled: !canPick,
+          "aria-label": `\u7FFB\u958B ${name} \u7684${label}\u724C${vals.length ? `\uFF08\u672C\u56DE\u5408\u5DF2\u7FFB\u51FA ${vals.join("\u3001")}\uFF09` : ""}`,
+          onclick: () => actions.reveal({ actionType: "revealHand", targetId: p.id, which })
+        },
+        vals.length ? h("span", { class: "pick-toasts", "aria-hidden": "true" }, vals.map((v) => cardFace(v, "pick-mini"))) : [label, h("span", { class: "pk-s" }, "\u724C")]
+      );
+    };
     return h(
       "article",
       { class: `opp ${isTurn ? "turn" : ""} ${picked.length ? "picked" : ""} ${person.online === false ? "offline" : ""}`, style: p.teamId ? { "--team": TEAM_COLORS[p.teamId] } : {}, dataset: { pid: p.id } },
@@ -1452,7 +1508,6 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
         person.online != null ? h("span", { class: `dot ${person.online ? "on" : "off"}`, "aria-label": person.online ? "\u5728\u7DDA" : "\u96E2\u7DDA" }) : null,
         h("span", { class: "opp-count", "aria-hidden": "true" }, toastArt("back"), `\xD7${hand.count}`)
       ),
-      pickedNote,
       h("div", { class: "mini-hand", "aria-label": `${hand.count} \u5F35\u624B\u724C` }, minis.length ? minis : h("span", { class: "muted small" }, "\u6C92\u6709\u624B\u724C")),
       h(
         "div",
@@ -1461,8 +1516,8 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
         h(
           "div",
           { class: "pick" },
-          h("button", { class: "btn small", disabled: !canPick, "aria-label": `\u7FFB\u958B ${person.nickname || "\u73A9\u5BB6"} \u7684\u6700\u5C0F\u724C`, onclick: () => actions.reveal({ actionType: "revealHand", targetId: p.id, which: "min" }) }, "\u6700\u5C0F", h("span", { class: "pk-s" }, "\u724C")),
-          h("button", { class: "btn small", disabled: !canPick, "aria-label": `\u7FFB\u958B ${person.nickname || "\u73A9\u5BB6"} \u7684\u6700\u5927\u724C`, onclick: () => actions.reveal({ actionType: "revealHand", targetId: p.id, which: "max" }) }, "\u6700\u5927", h("span", { class: "pk-s" }, "\u724C"))
+          pickBtn("min"),
+          pickBtn("max")
         )
       ),
       usedThisTurn.size ? null : null
@@ -1530,7 +1585,8 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
     const minId = hidden[0]?.cardId;
     const maxId = hidden[hidden.length - 1]?.cardId;
     const swapping = pub.status === "swap" && pub.swap.submitted[me] === false;
-    const section = h("section", { class: `g-hand ${swapping ? "swapping" : ""}`, "aria-label": "\u6211\u7684\u624B\u724C" });
+    const isMyTurn = model.pub.status === "playing" && model.pub.turn?.playerId === model.me;
+    const section = h("section", { class: `g-hand ${swapping ? "swapping" : ""} ${isMyTurn ? "my-turn" : ""}`, "aria-label": isMyTurn ? "\u6211\u7684\u624B\u724C\uFF08\u8F2A\u5230\u4F60\uFF09" : "\u6211\u7684\u624B\u724C" });
     section.append(
       h(
         "div",
@@ -2379,6 +2435,7 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
     const mode = h("select", { id: "off-mode" }, h("option", { value: "simple" }, "\u7C21\u6613\u6A21\u5F0F"), h("option", { value: "standard", selected: true }, "\u6A19\u6E96\u6A21\u5F0F"));
     const team = h("input", { type: "checkbox", id: "off-team" });
     const diff = h("select", { id: "difficulty" }, h("option", { value: "easy" }, "\u7C21\u55AE"), h("option", { value: "normal", selected: true }, "\u666E\u901A"));
+    const reveal = h("select", { id: "off-reveal" }, REVEAL_CHOICES.map((v) => h("option", { value: v, selected: v === DEFAULT_REVEAL_MS }, `${v / 1e3} \u79D2`)));
     const sync = () => {
       [...bots.options].forEach((o) => o.disabled = team.checked && !["3", "5"].includes(o.value));
       if (team.checked && !["3", "5"].includes(bots.value)) bots.value = "3";
@@ -2397,7 +2454,8 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
           field("\u904A\u6232\u6A21\u5F0F", mode),
           h("label", { class: "check" }, team, h("span", {}, "\u5718\u968A\u6A21\u5F0F\uFF084 \u6216 6 \u4EBA\uFF09")),
           field("\u96FB\u8166\u96E3\u5EA6", diff),
-          h("button", { class: "btn primary block", id: "btn-offline-start", onclick: () => onStart({ botCount: Number(bots.value), mode: mode.value, teamMode: team.checked, difficulty: diff.value }) }, "\u958B\u59CB\u7DF4\u7FD2")
+          field("\u7FFB\u724C\u7D50\u679C\u5C55\u793A\u6642\u9593", reveal),
+          h("button", { class: "btn primary block", id: "btn-offline-start", onclick: () => onStart({ botCount: Number(bots.value), mode: mode.value, teamMode: team.checked, difficulty: diff.value, revealMs: Number(reveal.value) }) }, "\u958B\u59CB\u7DF4\u7FD2")
         ),
         h("div", { class: "card-panel demo-cards", "aria-hidden": "true" }, [1, 4, 7, 9, 12].map((v) => cardFace(v, "mini")))
       )
@@ -2944,7 +3002,8 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
         revealSel = h("select", { id: "pref-reveal" }, REVEAL_CHOICES.map((v) => h("option", { value: v, selected: v === cur }, `${v / 1e3} \u79D2`)));
         revealField = h("label", { class: "field" }, h("span", {}, "\u7FFB\u724C\u7D50\u679C\u5C55\u793A\u6642\u9593"), revealSel, h("span", { class: "small muted" }, "\u5F9E\u4E0B\u4E00\u6B21\u7FFB\u724C\u958B\u59CB\u751F\u6548\uFF0C\u6240\u6709\u73A9\u5BB6\u90FD\u6703\u5957\u7528"));
       } else {
-        revealField = h("p", { class: "small" }, `\u7FFB\u724C\u7D50\u679C\u5C55\u793A\u6642\u9593\uFF1A${cur / 1e3} \u79D2\uFF08\u7531\u623F\u4E3B\u8A2D\u5B9A\uFF09`);
+        const locked = h("select", { id: "pref-reveal", disabled: true, "aria-describedby": "reveal-note" }, REVEAL_CHOICES.map((v) => h("option", { value: v, selected: v === cur }, `${v / 1e3} \u79D2`)));
+        revealField = h("label", { class: "field locked" }, h("span", {}, "\u7FFB\u724C\u7D50\u679C\u5C55\u793A\u6642\u9593", h("span", { class: "lock-note", id: "reveal-note" }, "\uFF08\u53EA\u6709\u623F\u4E3B\u53EF\u4EE5\u8ABF\u6574\uFF09")), locked);
       }
     }
     const body = h("div", { class: "form" }, revealField, h("label", { class: "check" }, sound, h("span", {}, "\u958B\u555F\u97F3\u6548")), h("label", { class: "check" }, motion, h("span", {}, "\u6E1B\u5C11\u52D5\u756B")), h("p", { class: "small muted" }, "iPhone \u9700\u5148\u9EDE\u4E00\u4E0B\u756B\u9762\u624D\u6703\u64AD\u653E\u97F3\u6548\uFF1B\u8ACB\u78BA\u8A8D\u624B\u6A5F\u672A\u958B\u555F\u975C\u97F3\u6A21\u5F0F\u3002"));

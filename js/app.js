@@ -1,14 +1,14 @@
 /**
  * 主程式：畫面切換、多人連線流程、單機練習。
  */
-import * as Store from './storage.js?v=f89ac5f45d';
-import { installAudioUnlock, setSoundEnabled, play } from './audio.js?v=f89ac5f45d';
-import { h, toast, modal, confirmDialog, createGameView, rulesContent, avatarOf } from './ui.js?v=f89ac5f45d';
-import { renderHome, renderCreate, renderWaiting, renderOfflineSetup, settingsForm } from './room.js?v=f89ac5f45d';
-import { connect, isConfigured, newActionId } from './multiplayer.js?v=f89ac5f45d';
-import { getFirebaseSetup } from './firebase-config.js?v=f89ac5f45d';
-import { createLocalGame } from './local-game.js?v=f89ac5f45d';
-import { REVEAL_CHOICES, snapRevealMs } from './game-engine.js?v=f89ac5f45d';
+import * as Store from './storage.js?v=55e99d4795';
+import { installAudioUnlock, setSoundEnabled, play } from './audio.js?v=55e99d4795';
+import { h, toast, modal, confirmDialog, createGameView, rulesContent, avatarOf } from './ui.js?v=55e99d4795';
+import { renderHome, renderCreate, renderWaiting, renderOfflineSetup, settingsForm } from './room.js?v=55e99d4795';
+import { connect, isConfigured, newActionId } from './multiplayer.js?v=55e99d4795';
+import { getFirebaseSetup } from './firebase-config.js?v=55e99d4795';
+import { createLocalGame } from './local-game.js?v=55e99d4795';
+import { REVEAL_CHOICES, snapRevealMs } from './game-engine.js?v=55e99d4795';
 
 const root = document.getElementById('app');
 const app = {
@@ -122,7 +122,9 @@ function showSettings(reveal = null) {
       revealSel = h('select', { id: 'pref-reveal' }, REVEAL_CHOICES.map((v) => h('option', { value: v, selected: v === cur }, `${v / 1000} 秒`)));
       revealField = h('label', { class: 'field' }, h('span', {}, '翻牌結果展示時間'), revealSel, h('span', { class: 'small muted' }, '從下一次翻牌開始生效，所有玩家都會套用'));
     } else {
-      revealField = h('p', { class: 'small' }, `翻牌結果展示時間：${cur / 1000} 秒（由房主設定）`);
+      // 非房主：看得到目前設定，但選單反灰不能改
+      const locked = h('select', { id: 'pref-reveal', disabled: true, 'aria-describedby': 'reveal-note' }, REVEAL_CHOICES.map((v) => h('option', { value: v, selected: v === cur }, `${v / 1000} 秒`)));
+      revealField = h('label', { class: 'field locked' }, h('span', {}, '翻牌結果展示時間', h('span', { class: 'lock-note', id: 'reveal-note' }, '（只有房主可以調整）')), locked);
     }
   }
   const body = h('div', { class: 'form' }, revealField, h('label', { class: 'check' }, sound, h('span', {}, '開啟音效')), h('label', { class: 'check' }, motion, h('span', {}, '減少動畫')), h('p', { class: 'small muted' }, 'iPhone 需先點一下畫面才會播放音效；請確認手機未開啟靜音模式。'));

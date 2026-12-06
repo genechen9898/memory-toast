@@ -67,6 +67,27 @@ test('三位玩家：建立房間 → 邀請連結加入 → 準備 → 開始 �
     await expect(o.page.locator('.g-table .slot.clickable')).toHaveCount(0);
     await expect(o.page.locator('.pick .btn:enabled')).toHaveCount(0);
   }
+  // 輪到誰：自己的手牌框變土黃色；其他人看到那位玩家的框變土黃色
+  await expect(current.page.locator('.g-hand.my-turn')).toHaveCount(1);
+  for (const o of others) {
+    await expect(o.page.locator('.g-hand.my-turn')).toHaveCount(0);
+    await expect(o.page.locator('.opp.turn')).toHaveCount(1);
+  }
+
+  // 翻牌展示時間：非房主反灰不能改，房主可以改，改完大家都看得到
+  const guest = p2;
+  await guest.page.getByRole('button', { name: '設定' }).click();
+  await expect(guest.page.locator('#pref-reveal')).toBeDisabled();
+  await expect(guest.page.getByText('（只有房主可以調整）')).toBeVisible();
+  await guest.page.getByRole('button', { name: '完成' }).click();
+  await host.page.getByRole('button', { name: '設定' }).click();
+  await expect(host.page.locator('#pref-reveal')).toBeEnabled();
+  await host.page.locator('#pref-reveal').selectOption('5000');
+  await host.page.getByRole('button', { name: '完成' }).click();
+  await expect(host.page.getByText('翻牌展示時間改為 5 秒')).toBeVisible();
+  await guest.page.getByRole('button', { name: '設定' }).click();
+  await expect(guest.page.locator('#pref-reveal')).toHaveValue('5000');
+  await guest.page.getByRole('button', { name: '完成' }).click();
 
   // 連點兩次同一張牌：只翻開一張（重複點擊防護）
   const slot = current.page.locator('.g-table .slot.clickable').first();

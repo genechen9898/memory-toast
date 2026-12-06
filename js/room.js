@@ -1,8 +1,8 @@
 /**
  * 房間與大廳畫面：首頁、建立房間、等待室、單機練習設定。
  */
-import { h, AVATARS, avatarOf, cardFace, toast, toastArt } from './ui.js?v=f89ac5f45d';
-import * as E from './game-engine.js?v=f89ac5f45d';
+import { h, AVATARS, avatarOf, cardFace, toast, toastArt } from './ui.js?v=55e99d4795';
+import * as E from './game-engine.js?v=55e99d4795';
 
 export function logo() {
   const el = toastArt('back');
@@ -243,6 +243,7 @@ export function renderOfflineSetup(root, { onStart, onBack }) {
   const mode = h('select', { id: 'off-mode' }, h('option', { value: 'simple' }, '簡易模式'), h('option', { value: 'standard', selected: true }, '標準模式'));
   const team = h('input', { type: 'checkbox', id: 'off-team' });
   const diff = h('select', { id: 'difficulty' }, h('option', { value: 'easy' }, '簡單'), h('option', { value: 'normal', selected: true }, '普通'));
+  const reveal = h('select', { id: 'off-reveal' }, E.REVEAL_CHOICES.map((v) => h('option', { value: v, selected: v === E.DEFAULT_REVEAL_MS }, `${v / 1000} 秒`)));
   const sync = () => {
     [...bots.options].forEach((o) => (o.disabled = team.checked && !['3', '5'].includes(o.value)));
     if (team.checked && !['3', '5'].includes(bots.value)) bots.value = '3';
@@ -261,7 +262,8 @@ export function renderOfflineSetup(root, { onStart, onBack }) {
         field('遊戲模式', mode),
         h('label', { class: 'check' }, team, h('span', {}, '團隊模式（4 或 6 人）')),
         field('電腦難度', diff),
-        h('button', { class: 'btn primary block', id: 'btn-offline-start', onclick: () => onStart({ botCount: Number(bots.value), mode: mode.value, teamMode: team.checked, difficulty: diff.value }) }, '開始練習'),
+        field('翻牌結果展示時間', reveal),
+        h('button', { class: 'btn primary block', id: 'btn-offline-start', onclick: () => onStart({ botCount: Number(bots.value), mode: mode.value, teamMode: team.checked, difficulty: diff.value, revealMs: Number(reveal.value) }) }, '開始練習'),
       ),
       h('div', { class: 'card-panel demo-cards', 'aria-hidden': 'true' }, [1, 4, 7, 9, 12].map((v) => cardFace(v, 'mini'))),
     ),
