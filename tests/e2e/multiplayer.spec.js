@@ -14,7 +14,7 @@ test('三位玩家：建立房間 → 邀請連結加入 → 準備 → 開始 �
   await host.page.locator('#btn-create').click();
   await host.page.locator('#room-name').fill('測試房');
   await host.page.locator('#max-players').selectOption('3');
-  await host.page.locator('#reveal-ms').selectOption('1500');
+  await host.page.locator('#reveal-ms').selectOption('2000');
   await host.page.locator('#btn-create-submit').click();
   const codeEl = host.page.locator('#room-code-display');
   await expect(codeEl).toHaveText(/^\d{6}$/);

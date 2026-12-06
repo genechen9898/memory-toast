@@ -79,7 +79,7 @@ function cleanRoomId(id) {
   return id;
 }
 
-export const DEFAULT_SETTINGS = { maxPlayers: 4, mode: 'standard', teamMode: false, turnTimeLimitSec: 0, soundEnabled: true, revealMs: 2500 };
+export const DEFAULT_SETTINGS = { maxPlayers: 4, mode: 'standard', teamMode: false, turnTimeLimitSec: 0, soundEnabled: true, revealMs: E.DEFAULT_REVEAL_MS };
 
 export function cleanSettings(input = {}, base = DEFAULT_SETTINGS) {
   const s = { ...base };
@@ -91,7 +91,7 @@ export function cleanSettings(input = {}, base = DEFAULT_SETTINGS) {
     s.turnTimeLimitSec = t <= 0 ? 0 : Math.max(15, Math.min(300, t));
   }
   if (input.soundEnabled != null) s.soundEnabled = !!input.soundEnabled;
-  if (input.revealMs != null) s.revealMs = Math.max(1000, Math.min(6000, Math.round(Number(input.revealMs)) || 2500));
+  if (input.revealMs != null) s.revealMs = E.snapRevealMs(input.revealMs);
   if (s.teamMode && s.maxPlayers !== 4 && s.maxPlayers !== 6) s.maxPlayers = s.maxPlayers < 5 ? 4 : 6;
   return s;
 }
@@ -428,6 +428,16 @@ export function createBackend(db, config) {
       if (d.roomName != null) updates[`rooms/${roomId}/name`] = cleanText(d.roomName, 20) || room.name;
       await db.update(updates);
       return { settings };
+    },
+
+    /** 房主隨時可改翻牌結果展示時間（遊戲中也可以，從下一次翻牌生效） */
+    async setRevealMs(ctx, d) {
+      const roomId = cleanRoomId(d.roomId);
+      const { room } = await requireHost(roomId, ctx.uid);
+      const revealMs = E.snapRevealMs(d.revealMs);
+      await db.update({ [`rooms/${roomId}/settings/revealMs`]: revealMs });
+      if (room.status === 'playing' && (await loadState(roomId))) await commitState(roomId, (s) => ({ state: E.setRevealMs(s, revealMs, { now: Date.now() }) }));
+      return { revealMs };
     },
 
     async startGame(ctx, d) {

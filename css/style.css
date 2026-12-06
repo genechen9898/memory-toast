@@ -912,3 +912,20 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
 }
 .griddle-pan { grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 720px) { .griddle-pan .prog-slot { width: clamp(56px, 7vw, 92px); } }
+
+/* =====================================================================
+   首頁標題：奶油厚描邊、微微往左歪（1A）
+   ===================================================================== */
+.hero h1 { color: inherit; -webkit-text-stroke: 0; text-shadow: none; letter-spacing: 0; margin: 2px 0 .3rem; }
+.hero-title {
+  display: inline-block; transform: rotate(-3deg);
+  font-size: clamp(2.3rem, 10.5vw, 3.1rem); line-height: 1.25; letter-spacing: .08em;
+  color: #FFD36E;
+  -webkit-text-stroke: .17em #6B3A12; paint-order: stroke fill;
+  text-shadow: 0 .11em 0 #6B3A12;
+  padding: .05em .12em .12em;
+}
+.hero h1 small { display: block; margin-top: 8px; color: #A0631A; letter-spacing: .3em; }
+@supports not (paint-order: stroke) {
+  .hero-title { -webkit-text-stroke: .06em #6B3A12; }
+}

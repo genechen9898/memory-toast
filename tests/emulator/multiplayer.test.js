@@ -5,7 +5,7 @@ import { createClient, cleanupClients, setupGame, act, actionId, adminGet, admin
 
 after(cleanupClients);
 
-const FAST = { revealMs: 1000 };
+const FAST = { revealMs: 2000 }; // 最短的可選展示時間
 
 test('房間：建立、六位數代碼、加入、準備、只有房主能開始', async () => {
   const host = await createClient('host');
@@ -155,12 +155,12 @@ test('6/7/8. 伺服器端配對失敗、成功得分、第三張不同', async (
   // 鎖定時間內下一位不能翻
   const nxt = byUid[pub.turn.playerId];
   await expectReject(act(nxt, roomId, { actionType: 'revealTable', slot: 0 }), /展示完畢/);
-  await sleep(1100);
+  await sleep(2100);
   // 6. 兩張不同
   await act(nxt, roomId, { actionType: 'revealTable', slot: 0 });
   r = await act(nxt, roomId, { actionType: 'revealTable', slot: 2 });
   assert.ok(r.events.includes('fail'));
-  await sleep(1100);
+  await sleep(2100);
   // 7. 三張相同 → 得分
   pub = await cur.pub(roomId);
   const third = byUid[pub.turn.playerId];
@@ -392,4 +392,31 @@ test('保存期限：最後一次活動後 7 天才過期（有人在玩就自�
   await host.call('setReady', { roomId, ready: true });
   const room2 = await adminGet(`rooms/${roomId}`);
   assert.equal(room2.expiresAt, room1.expiresAt);
+});
+
+test('翻牌展示時間：房主遊戲中可以改，其他玩家不行，下一次翻牌就套用', async () => {
+  const { roomId, players, byUid } = await setupGame(3, FAST);
+  const host = players[0];
+  const guest = players[1];
+  await expectReject(guest.call('setRevealMs', { roomId, revealMs: 7000 }), /房主/);
+  const r = await host.call('setRevealMs', { roomId, revealMs: 7000 });
+  assert.equal(r.revealMs, 7000);
+  assert.equal((await host.read(`rooms/${roomId}/settings`)).revealMs, 7000);
+  let pub = await host.pub(roomId);
+  assert.equal(pub.settings.revealMs, 7000);
+  // 不在選項裡的數值會對齊到最接近的選項
+  assert.equal((await host.call('setRevealMs', { roomId, revealMs: 99999 })).revealMs, 10000);
+  await host.call('setRevealMs', { roomId, revealMs: 5000 });
+  // 翻兩張不同的牌 → 鎖定時間約 5 秒
+  const st = await adminState(roomId);
+  assert.equal(st.settings.revealMs, 5000);
+  st.cards[st.table[0]].value = 5;
+  st.cards[st.table[1]].value = 9;
+  await adminSetState(roomId, st);
+  const cur = byUid[st.turn.playerId];
+  await act(cur, roomId, { actionType: 'revealTable', slot: 0 });
+  const t0 = Date.now();
+  await act(cur, roomId, { actionType: 'revealTable', slot: 1 });
+  const lock = (await adminState(roomId)).lockedUntil - t0;
+  assert.ok(lock > 4000 && lock <= 5500, `鎖定時間應約 5 秒，實際 ${lock}ms`);
 });

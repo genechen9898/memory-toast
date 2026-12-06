@@ -2,8 +2,8 @@
  * 單機練習模式控制器（完全離線，不使用 Firebase）。
  * 與多人模式共用同一個規則引擎；人類玩家與電腦玩家都只拿到自己的視角。
  */
-import * as E from './game-engine.js?v=781a152c3d';
-import { createBotMemory, observe, chooseAction, chooseSwap } from './bot.js?v=781a152c3d';
+import * as E from './game-engine.js?v=f89ac5f45d';
+import { createBotMemory, observe, chooseAction, chooseSwap } from './bot.js?v=f89ac5f45d';
 
 const BOT_NAMES = ['小橘', '阿灰', '咕咕', '熊熊', '兔兔'];
 const BOT_AVATARS = ['fox', 'cat', 'owl', 'bear', 'rabbit'];
@@ -19,7 +19,7 @@ function cryptoRandInt(n) {
   return x % n;
 }
 
-export function createLocalGame({ nickname, avatar, botCount = 3, mode = 'standard', teamMode = false, difficulty = 'normal', revealMs = 2500, onUpdate, onError }) {
+export function createLocalGame({ nickname, avatar, botCount = 3, mode = 'standard', teamMode = false, difficulty = 'normal', revealMs = E.DEFAULT_REVEAL_MS, onUpdate, onError }) {
   const me = 'me';
   const ids = [me, ...Array.from({ length: botCount }, (_, i) => `bot${i + 1}`)];
   const people = { [me]: { nickname: nickname || '我', avatar, isHost: false } };
@@ -107,6 +107,15 @@ export function createLocalGame({ nickname, avatar, botCount = 3, mode = 'standa
   return {
     me,
     people,
+    get revealMs() {
+      return state.settings.revealMs;
+    },
+    /** 遊戲中更改翻牌結果展示時間（下一局也沿用） */
+    setRevealMs(ms) {
+      revealMs = E.snapRevealMs(ms);
+      state = E.setRevealMs(state, revealMs, { now: Date.now() });
+      emit();
+    },
     reveal(move) {
       try {
         apply({ ...move, playerId: me, actionId: crypto.randomUUID ? crypto.randomUUID() : String(Math.random()), expectedVersion: state.version });

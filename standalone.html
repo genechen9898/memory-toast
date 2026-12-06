@@ -928,6 +928,23 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
 .griddle-pan { grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 720px) { .griddle-pan .prog-slot { width: clamp(56px, 7vw, 92px); } }
 
+/* =====================================================================
+   首頁標題：奶油厚描邊、微微往左歪（1A）
+   ===================================================================== */
+.hero h1 { color: inherit; -webkit-text-stroke: 0; text-shadow: none; letter-spacing: 0; margin: 2px 0 .3rem; }
+.hero-title {
+  display: inline-block; transform: rotate(-3deg);
+  font-size: clamp(2.3rem, 10.5vw, 3.1rem); line-height: 1.25; letter-spacing: .08em;
+  color: #FFD36E;
+  -webkit-text-stroke: .17em #6B3A12; paint-order: stroke fill;
+  text-shadow: 0 .11em 0 #6B3A12;
+  padding: .05em .12em .12em;
+}
+.hero h1 small { display: block; margin-top: 8px; color: #A0631A; letter-spacing: .3em; }
+@supports not (paint-order: stroke) {
+  .hero-title { -webkit-text-stroke: .06em #6B3A12; }
+}
+
 </style>
 </head>
 <body>
@@ -1640,451 +1657,6 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
     );
   }
 
-  // js/room.js
-  function logo() {
-    const el = toastArt("back");
-    el.classList.add("logo-mark");
-    return el;
-  }
-  function field(label, input, hint) {
-    return h("label", { class: "field" }, h("span", { class: "field-label" }, label), input, hint ? h("span", { class: "field-hint" }, hint) : null);
-  }
-  function avatarPicker(current, onPick) {
-    const row = h("div", { class: "avatar-picker", role: "radiogroup", "aria-label": "\u9078\u64C7\u982D\u50CF" });
-    for (const [k, emo] of Object.entries(AVATARS)) {
-      row.append(
-        h("button", {
-          type: "button",
-          class: `avatar-opt ${k === current ? "sel" : ""}`,
-          role: "radio",
-          "aria-checked": String(k === current),
-          "aria-label": k,
-          onclick: (e) => {
-            row.querySelectorAll(".avatar-opt").forEach((b) => {
-              b.classList.remove("sel");
-              b.setAttribute("aria-checked", "false");
-            });
-            e.currentTarget.classList.add("sel");
-            e.currentTarget.setAttribute("aria-checked", "true");
-            onPick(k);
-          }
-        }, emo)
-      );
-    }
-    return row;
-  }
-  function renderHome(root2, opts) {
-    const { prefs, recent, roomParam, configured, emulator } = opts;
-    let avatar = prefs.avatar || "fox";
-    const nick = h("input", { id: "nickname", type: "text", maxlength: 12, autocomplete: "nickname", enterkeyhint: "done", placeholder: "\u4F8B\u5982\uFF1A\u5C0F\u660E", value: prefs.nickname || "" });
-    const code = h("input", { id: "room-code", type: "text", inputmode: "numeric", pattern: "[0-9]*", maxlength: 6, autocomplete: "off", placeholder: "6 \u4F4D\u6578\u623F\u9593\u4EE3\u78BC", value: roomParam || "" });
-    const getNick = () => {
-      const v = nick.value.trim();
-      if (!v) {
-        toast("\u8ACB\u5148\u8F38\u5165\u66B1\u7A31", "warn");
-        nick.focus();
-        return null;
-      }
-      return v;
-    };
-    const save2 = () => opts.onPrefs({ nickname: nick.value.trim(), avatar });
-    const joinBlock = h(
-      "div",
-      { class: `card-panel ${roomParam ? "highlight" : ""}` },
-      h("h2", {}, roomParam ? `\u53D7\u9080\u52A0\u5165\u623F\u9593 ${roomParam}` : "\u52A0\u5165\u623F\u9593"),
-      field("\u623F\u9593\u4EE3\u78BC", code),
-      h(
-        "button",
-        {
-          class: "btn primary block",
-          id: "btn-join",
-          disabled: !configured,
-          onclick: () => {
-            const n = getNick();
-            if (!n) return;
-            const c = code.value.replace(/\D/g, "");
-            if (c.length !== 6) return toast("\u623F\u9593\u4EE3\u78BC\u5FC5\u9808\u662F 6 \u4F4D\u6578\u5B57", "warn");
-            save2();
-            opts.onJoin(c);
-          }
-        },
-        "\u52A0\u5165\u623F\u9593"
-      )
-    );
-    const recentBlock = recent.length ? h(
-      "div",
-      { class: "card-panel" },
-      h("h2", {}, "\u7E7C\u7E8C\u4E0A\u6B21\u904A\u6232"),
-      h(
-        "ul",
-        { class: "recent" },
-        recent.map(
-          (r) => h(
-            "li",
-            {},
-            h("button", { class: "btn block ghost", disabled: !configured, onclick: () => {
-              if (getNick()) {
-                save2();
-                opts.onContinue(r);
-              }
-            } }, h("strong", {}, r.roomId), " ", h("span", { class: "muted" }, r.name || ""), h("span", { class: "small muted" }, ` \xB7 ${new Date(r.at).toLocaleString("zh-TW", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}`))
-          )
-        )
-      ),
-      h("button", { class: "btn small ghost", disabled: !configured, onclick: () => {
-        if (getNick()) {
-          save2();
-          opts.onRecover();
-        }
-      } }, "\u4F7F\u7528\u623F\u4E3B\u7D66\u7684\u5EA7\u4F4D\u6062\u5FA9\u78BC")
-    ) : null;
-    root2.replaceChildren(
-      h(
-        "main",
-        { class: "home" },
-        h("header", { class: "hero" }, logo(), h("h1", {}, "\u8A18\u61B6\u70E4\u5410\u53F8", h("small", {}, "\u8A18\u61B6\u63A8\u7406\u6578\u5B57\u724C")), h("p", { class: "muted" }, "3\uFF5E6 \u4EBA\u5373\u6642\u9023\u7DDA \xB7 \u514D\u8A3B\u518A \xB7 \u624B\u6A5F\u96FB\u8166\u90FD\u80FD\u73A9")),
-        opts.standalone ? h("div", { class: "notice warn", role: "note", id: "standalone-notice" }, "\u9019\u662F\u96E2\u7DDA\u9810\u89BD\u7248\uFF08standalone.html\uFF09\uFF0C\u53EA\u80FD\u73A9\u55AE\u6A5F\u7DF4\u7FD2\u3002\u591A\u4EBA\u9023\u7DDA\u8ACB\u4F7F\u7528\u6B63\u5F0F\u7DB2\u7AD9\u7684 index.html\u3002") : !configured ? h("div", { class: "notice warn", role: "note" }, "\u591A\u4EBA\u9023\u7DDA\u5C1A\u672A\u8A2D\u5B9A\uFF08\u9700\u8981\u90E8\u7F72 Firebase \u5F8C\u7AEF\uFF0C\u8ACB\u898B README\uFF09\u3002\u76EE\u524D\u53EF\u4EE5\u5148\u73A9\u300C\u55AE\u6A5F\u7DF4\u7FD2\u300D\u3002") : emulator ? h("div", { class: "notice", role: "note" }, "\u958B\u767C\u6A21\u5F0F\uFF1A\u5DF2\u9023\u7DDA\u5230\u672C\u6A5F Firebase Emulator") : null,
-        h("div", { class: "card-panel" }, h("h2", {}, "\u4F60\u7684\u66B1\u7A31"), field("\u66B1\u7A31", nick, "\u53EA\u9700\u8981\u66B1\u7A31\uFF0C\u7CFB\u7D71\u6703\u81EA\u52D5\u5EFA\u7ACB\u533F\u540D\u8EAB\u5206"), h("div", { class: "field-label" }, "\u982D\u50CF"), avatarPicker(avatar, (a) => {
-          avatar = a;
-          save2();
-        })),
-        roomParam ? joinBlock : null,
-        h(
-          "div",
-          { class: "card-panel actions" },
-          h("button", { class: "btn primary block", id: "btn-create", disabled: !configured, onclick: () => {
-            if (getNick()) {
-              save2();
-              opts.onCreate();
-            }
-          } }, "\uFF0B \u5EFA\u7ACB\u623F\u9593"),
-          h("button", { class: "btn block", id: "btn-offline", onclick: () => {
-            save2();
-            opts.onOffline();
-          } }, "\u{1F916} \u55AE\u6A5F\u7DF4\u7FD2\uFF08\u96E2\u7DDA\uFF09"),
-          h("div", { class: "row" }, h("button", { class: "btn ghost", onclick: opts.onRules }, "\u{1F4D6} \u904A\u6232\u898F\u5247"), h("button", { class: "btn ghost", onclick: opts.onSettings }, "\u{1F50A} \u97F3\u6548\u8207\u52D5\u756B"))
-        ),
-        roomParam ? null : joinBlock,
-        recentBlock
-      )
-    );
-    if (!prefs.nickname) setTimeout(() => nick.focus({ preventScroll: true }), 50);
-  }
-  function settingsForm(initial = {}) {
-    const s2 = { maxPlayers: 4, mode: "standard", teamMode: false, turnTimeLimitSec: 0, soundEnabled: true, revealMs: 2500, ...initial };
-    const name = h("input", { id: "room-name", type: "text", maxlength: 20, placeholder: "\u4F8B\u5982\uFF1A\u9031\u4E94\u684C\u904A\u591C", value: initial.roomName || "" });
-    const max = h("select", { id: "max-players" }, [3, 4, 5, 6].map((n) => h("option", { value: n, selected: s2.maxPlayers === n }, `${n} \u4EBA`)));
-    const mode = h("select", { id: "mode" }, h("option", { value: "simple", selected: s2.mode === "simple" }, "\u7C21\u6613\u6A21\u5F0F\uFF08\u4EFB\u4E09\u7D44\u7372\u52DD\uFF09"), h("option", { value: "standard", selected: s2.mode === "standard" }, "\u6A19\u6E96\u6A21\u5F0F\uFF08\u5169\u7D44\u9023\u9396\u7372\u52DD\uFF09"));
-    const team = h("input", { id: "team-mode", type: "checkbox", checked: s2.teamMode });
-    const limit = h("select", { id: "time-limit" }, [[0, "\u4E0D\u9650\u6642"], [30, "30 \u79D2"], [60, "60 \u79D2"], [90, "90 \u79D2"], [120, "120 \u79D2"]].map(([v, l]) => h("option", { value: v, selected: s2.turnTimeLimitSec === v }, l)));
-    const sound = h("input", { id: "room-sound", type: "checkbox", checked: s2.soundEnabled });
-    const reveal = h("select", { id: "reveal-ms" }, [[1500, "1.5 \u79D2"], [2500, "2.5 \u79D2"], [3500, "3.5 \u79D2"], [5e3, "5 \u79D2"]].map(([v, l]) => h("option", { value: v, selected: s2.revealMs === v }, l)));
-    const teamHint = h("span", { class: "field-hint" }, "\u5718\u968A\u6A21\u5F0F\u9700\u8981\u525B\u597D 4 \u6216 6 \u4EBA");
-    const syncTeam = () => {
-      [...max.options].forEach((o) => o.disabled = team.checked && !["4", "6"].includes(o.value));
-      if (team.checked && !["4", "6"].includes(max.value)) max.value = "4";
-    };
-    team.addEventListener("change", syncTeam);
-    syncTeam();
-    const el = h(
-      "div",
-      { class: "form" },
-      field("\u623F\u9593\u540D\u7A31", name),
-      field("\u73A9\u5BB6\u4EBA\u6578\u4E0A\u9650", max),
-      field("\u904A\u6232\u6A21\u5F0F", mode),
-      h("label", { class: "check" }, team, h("span", {}, "\u5718\u968A\u6A21\u5F0F\uFF08\u5169\u4EBA\u4E00\u968A\uFF0C\u968A\u53CB\u5EA7\u4F4D\u76F8\u5C0D\uFF09")),
-      teamHint,
-      field("\u56DE\u5408\u6642\u9593\u9650\u5236", limit),
-      field("\u7FFB\u724C\u7D50\u679C\u5C55\u793A\u6642\u9593", reveal),
-      h("label", { class: "check" }, sound, h("span", {}, "\u958B\u555F\u904A\u6232\u97F3\u6548"))
-    );
-    return {
-      el,
-      value: () => ({
-        roomName: name.value.trim(),
-        settings: { maxPlayers: Number(max.value), mode: mode.value, teamMode: team.checked, turnTimeLimitSec: Number(limit.value), soundEnabled: sound.checked, revealMs: Number(reveal.value) }
-      })
-    };
-  }
-  function renderCreate(root2, { onSubmit, onBack }) {
-    const form = settingsForm();
-    const btn = h("button", { class: "btn primary block", id: "btn-create-submit" }, "\u5EFA\u7ACB\u623F\u9593");
-    btn.addEventListener("click", async () => {
-      btn.disabled = true;
-      btn.textContent = "\u5EFA\u7ACB\u4E2D\u2026";
-      try {
-        await onSubmit(form.value());
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "\u5EFA\u7ACB\u623F\u9593";
-      }
-    });
-    root2.replaceChildren(h("main", { class: "page" }, h("header", { class: "page-head" }, h("button", { class: "icon-btn", "aria-label": "\u8FD4\u56DE", onclick: onBack }, "\u2190"), h("h1", {}, "\u5EFA\u7ACB\u623F\u9593")), h("div", { class: "card-panel" }, form.el, btn)));
-  }
-  var MODE_TEXT = (s2) => `${s2.teamMode ? "\u5718\u968A" : "\u500B\u4EBA"} \xB7 ${s2.mode === "simple" ? "\u7C21\u6613" : "\u6A19\u6E96"}\u6A21\u5F0F \xB7 ${s2.turnTimeLimitSec ? `\u6BCF\u56DE\u5408 ${s2.turnTimeLimitSec} \u79D2` : "\u4E0D\u9650\u6642"} \xB7 \u5C55\u793A ${s2.revealMs / 1e3} \u79D2`;
-  function renderWaiting(root2, m, a) {
-    const { room, players, presence, me } = m;
-    const list = Object.values(players || {}).sort((x, y) => x.seat - y.seat);
-    const isHost = room.hostId === me;
-    const meP = players[me];
-    const n = list.length;
-    const s2 = room.settings;
-    const notReady = list.filter((p) => p.uid !== room.hostId && !p.ready);
-    let blocker = "";
-    if (n < 3) blocker = "\u81F3\u5C11\u9700\u8981 3 \u4F4D\u73A9\u5BB6";
-    else if (s2.teamMode && n !== 4 && n !== 6) blocker = "\u5718\u968A\u6A21\u5F0F\u9700\u8981\u525B\u597D 4 \u6216 6 \u4F4D\u73A9\u5BB6";
-    else if (notReady.length) blocker = `\u7B49\u5F85 ${notReady.length} \u4F4D\u73A9\u5BB6\u6E96\u5099`;
-    const invite = m.inviteUrl;
-    root2.replaceChildren(
-      h(
-        "main",
-        { class: "page waiting" },
-        h("header", { class: "page-head" }, h("h1", {}, room.name || "\u7B49\u5F85\u5BA4")),
-        h(
-          "section",
-          { class: "card-panel code-panel" },
-          h("div", { class: "muted small" }, "\u623F\u9593\u4EE3\u78BC"),
-          h("div", { class: "room-code", id: "room-code-display", "aria-label": `\u623F\u9593\u4EE3\u78BC ${room.roomId}` }, room.roomId),
-          h("div", { class: "invite" }, h("input", { class: "invite-url", readonly: true, value: invite, "aria-label": "\u9080\u8ACB\u9023\u7D50", onfocus: (e) => e.target.select() })),
-          h("div", { class: "row" }, navigator.share ? h("button", { class: "btn primary", onclick: a.onShare }, "\u{1F4E4} \u5206\u4EAB\u9080\u8ACB") : null, h("button", { class: "btn", id: "btn-copy", onclick: a.onCopy }, "\u{1F4CB} \u8907\u88FD\u9023\u7D50"))
-        ),
-        h("section", { class: "card-panel" }, h("h2", {}, `\u73A9\u5BB6 ${n} / ${s2.maxPlayers}`), h("p", { class: "small muted" }, MODE_TEXT(s2)), h("ul", { class: "player-list" }, list.map((p) => {
-          const online = presence?.[p.uid]?.online;
-          return h(
-            "li",
-            { class: `player ${online ? "" : "offline"}` },
-            h("span", { class: "avatar" }, avatarOf(p.avatar)),
-            h("span", { class: "pname" }, p.nickname, p.uid === me ? h("span", { class: "tag" }, "\u4F60") : null),
-            p.uid === room.hostId ? h("span", { class: "crown", "aria-label": "\u623F\u4E3B" }, "\u{1F451}") : null,
-            h("span", { class: `dot ${online ? "on" : "off"}`, "aria-label": online ? "\u5728\u7DDA" : "\u96E2\u7DDA" }),
-            h("span", { class: `ready ${p.uid === room.hostId || p.ready ? "yes" : ""}` }, p.uid === room.hostId ? "\u623F\u4E3B" : p.ready ? "\u5DF2\u6E96\u5099" : "\u672A\u6E96\u5099"),
-            isHost && p.uid !== me && room.status !== "lobby" ? null : null
-          );
-        }))),
-        h(
-          "section",
-          { class: "card-panel actions" },
-          isHost ? [
-            h("button", { class: "btn primary block", id: "btn-start", disabled: !!blocker, onclick: a.onStart }, blocker || "\u958B\u59CB\u904A\u6232"),
-            h("button", { class: "btn block", onclick: a.onEditSettings }, "\u2699 \u4FEE\u6539\u623F\u9593\u8A2D\u5B9A")
-          ] : h("button", { class: `btn block ${meP?.ready ? "" : "primary"}`, id: "btn-ready", onclick: () => a.onReady(!meP?.ready) }, meP?.ready ? "\u53D6\u6D88\u6E96\u5099" : "\u6211\u6E96\u5099\u597D\u4E86"),
-          h("button", { class: "btn ghost block", id: "btn-leave", onclick: a.onLeave }, "\u96E2\u958B\u623F\u9593")
-        )
-      )
-    );
-  }
-  function renderOfflineSetup(root2, { onStart, onBack }) {
-    const bots = h("select", { id: "bot-count" }, [2, 3, 4, 5].map((n) => h("option", { value: n, selected: n === 3 }, `${n} \u4F4D\u96FB\u8166\u73A9\u5BB6\uFF08\u5171 ${n + 1} \u4EBA\uFF09`)));
-    const mode = h("select", { id: "off-mode" }, h("option", { value: "simple" }, "\u7C21\u6613\u6A21\u5F0F"), h("option", { value: "standard", selected: true }, "\u6A19\u6E96\u6A21\u5F0F"));
-    const team = h("input", { type: "checkbox", id: "off-team" });
-    const diff = h("select", { id: "difficulty" }, h("option", { value: "easy" }, "\u7C21\u55AE"), h("option", { value: "normal", selected: true }, "\u666E\u901A"));
-    const sync = () => {
-      [...bots.options].forEach((o) => o.disabled = team.checked && !["3", "5"].includes(o.value));
-      if (team.checked && !["3", "5"].includes(bots.value)) bots.value = "3";
-    };
-    team.addEventListener("change", sync);
-    root2.replaceChildren(
-      h(
-        "main",
-        { class: "page" },
-        h("header", { class: "page-head" }, h("button", { class: "icon-btn", "aria-label": "\u8FD4\u56DE", onclick: onBack }, "\u2190"), h("h1", {}, "\u55AE\u6A5F\u7DF4\u7FD2")),
-        h("div", { class: "notice", role: "note" }, "\u55AE\u6A5F\u7DF4\u7FD2\u5B8C\u5168\u5728\u9019\u53F0\u88DD\u7F6E\u4E0A\u57F7\u884C\uFF0C\u4E0D\u6703\u9023\u7DDA\uFF0C\u4E5F\u4E0D\u6703\u5132\u5B58\u9032\u5EA6\u3002\u96FB\u8166\u73A9\u5BB6\u53EA\u80FD\u770B\u5230\u516C\u958B\u8CC7\u8A0A\u8207\u81EA\u5DF1\u7684\u624B\u724C\u3002"),
-        h(
-          "div",
-          { class: "card-panel form" },
-          field("\u96FB\u8166\u73A9\u5BB6", bots),
-          field("\u904A\u6232\u6A21\u5F0F", mode),
-          h("label", { class: "check" }, team, h("span", {}, "\u5718\u968A\u6A21\u5F0F\uFF084 \u6216 6 \u4EBA\uFF09")),
-          field("\u96FB\u8166\u96E3\u5EA6", diff),
-          h("button", { class: "btn primary block", id: "btn-offline-start", onclick: () => onStart({ botCount: Number(bots.value), mode: mode.value, teamMode: team.checked, difficulty: diff.value }) }, "\u958B\u59CB\u7DF4\u7FD2")
-        ),
-        h("div", { class: "card-panel demo-cards", "aria-hidden": "true" }, [1, 4, 7, 9, 12].map((v) => cardFace(v, "mini")))
-      )
-    );
-  }
-
-  // js/firebase-config.js
-  var FIREBASE_SDK_VERSION = "13.4.0";
-  var PRODUCTION_CONFIG = {
-    apiKey: "AIzaSyCDqqGBB-3r1bv9KRuWcXR3-Iojr9bD8XY",
-    authDomain: "memory-toast-763ce.firebaseapp.com",
-    databaseURL: "https://memory-toast-763ce-default-rtdb.asia-southeast1.firebasedatabase.app",
-    projectId: "memory-toast-763ce",
-    storageBucket: "memory-toast-763ce.firebasestorage.app",
-    messagingSenderId: "487636370544",
-    appId: "1:487636370544:web:f687faca21f386c4e260b5",
-    measurementId: "G-VPJ37X6MWW"
-  };
-  var PRODUCTION_API_URL = "https://memory-toast-api.genechen9898.workers.dev";
-  var EMULATOR_CONFIG = {
-    apiKey: "demo-api-key",
-    authDomain: "demo-trio.firebaseapp.com",
-    databaseURL: "http://127.0.0.1:9000/?ns=demo-trio-default-rtdb",
-    projectId: "demo-trio",
-    appId: "1:1:web:demo"
-  };
-  function getFirebaseSetup() {
-    if (globalThis.TRIO_STANDALONE) return { config: null, apiUrl: null, useEmulator: false, configured: false, standalone: true, emulatorHost: "" };
-    const host = typeof location !== "undefined" ? location.hostname : "";
-    const params = typeof location !== "undefined" ? new URLSearchParams(location.search) : new URLSearchParams();
-    const isLocal = host === "localhost" || host === "127.0.0.1";
-    const useEmulator = isLocal && !params.has("prod");
-    const config = useEmulator ? EMULATOR_CONFIG : PRODUCTION_CONFIG;
-    const apiUrl = useEmulator ? `http://${host}:8787` : PRODUCTION_API_URL;
-    const configured = useEmulator || ![...Object.values(PRODUCTION_CONFIG), PRODUCTION_API_URL].some((v) => String(v).includes("YOUR_"));
-    return { config, apiUrl, useEmulator, configured, emulatorHost: host || "127.0.0.1" };
-  }
-
-  // js/multiplayer.js
-  var CDN = `https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VERSION}`;
-  var conn = null;
-  function isConfigured() {
-    return getFirebaseSetup().configured;
-  }
-  function connect() {
-    if (!conn) conn = doConnect().catch((e) => {
-      conn = null;
-      throw e;
-    });
-    return conn;
-  }
-  async function doConnect() {
-    const setup = getFirebaseSetup();
-    if (!setup.configured) throw new Error("\u591A\u4EBA\u9023\u7DDA\u5C1A\u672A\u8A2D\u5B9A\uFF1A\u8ACB\u4F9D\u7167 README \u586B\u5BEB js/firebase-config.js");
-    const [appMod, authMod, dbMod] = await Promise.all([
-      import(`${CDN}/firebase-app.js`),
-      import(`${CDN}/firebase-auth.js`),
-      import(`${CDN}/firebase-database.js`)
-    ]);
-    const app2 = appMod.initializeApp(setup.config);
-    const auth = authMod.getAuth(app2);
-    const db = dbMod.getDatabase(app2);
-    if (setup.useEmulator) {
-      const host = setup.emulatorHost;
-      authMod.connectAuthEmulator(auth, `http://${host}:9099`, { disableWarnings: true });
-      dbMod.connectDatabaseEmulator(db, host, 9e3);
-    }
-    await auth.authStateReady();
-    if (!auth.currentUser) await authMod.signInAnonymously(auth);
-    const uid = auth.currentUser.uid;
-    let offset = 0;
-    dbMod.onValue(dbMod.ref(db, ".info/serverTimeOffset"), (s2) => offset = s2.val() || 0);
-    const connectedListeners = /* @__PURE__ */ new Set();
-    let connected = false;
-    dbMod.onValue(dbMod.ref(db, ".info/connected"), (s2) => {
-      connected = !!s2.val();
-      connectedListeners.forEach((f) => f(connected));
-    });
-    async function call(op, data = {}) {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 3e4);
-      try {
-        const token = await auth.currentUser.getIdToken();
-        const r = await fetch(`${setup.apiUrl}/api`, {
-          method: "POST",
-          headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-          body: JSON.stringify({ op, ...data }),
-          signal: ctrl.signal
-        });
-        const body = await r.json().catch(() => ({}));
-        if (!r.ok || body.error) {
-          const busy = !body.error && (r.status === 429 || r.status === 503);
-          const e = new Error(body.error?.message || (busy ? "\u76EE\u524D\u73A9\u5BB6\u592A\u591A\uFF0C\u4F3A\u670D\u5668\u5FD9\u788C\u4E2D\uFF0C\u8ACB\u7A0D\u5F8C\u518D\u8A66" : `\u4F3A\u670D\u5668\u932F\u8AA4\uFF08${r.status}\uFF09`));
-          e.code = body.error?.code || "internal";
-          e.details = body.error?.details;
-          throw e;
-        }
-        return body.result;
-      } catch (e) {
-        throw friendlyError(e);
-      } finally {
-        clearTimeout(timer);
-      }
-    }
-    function watchRoom(roomId, cb) {
-      const snap = { room: void 0, players: void 0, presence: {}, pub: null, hand: null, error: null };
-      const unsubs = [];
-      const fire = () => cb({ ...snap });
-      const sub = (path, key, parse) => {
-        unsubs.push(
-          dbMod.onValue(
-            dbMod.ref(db, path),
-            (s2) => {
-              const v = s2.val();
-              snap[key] = parse ? v ? parse(v) : null : v;
-              fire();
-            },
-            (err) => {
-              snap.error = err;
-              fire();
-            }
-          )
-        );
-      };
-      sub(`rooms/${roomId}`, "room");
-      sub(`players/${roomId}`, "players");
-      sub(`presence/${roomId}`, "presence");
-      sub(`publicGameState/${roomId}`, "pub", (v) => JSON.parse(v.data));
-      sub(`privateHands/${roomId}/${uid}`, "hand", (v) => JSON.parse(v.data));
-      return () => unsubs.forEach((u) => u());
-    }
-    function startPresence(roomId, onChange) {
-      const r = dbMod.ref(db, `presence/${roomId}/${uid}`);
-      const goOnline = async () => {
-        try {
-          await dbMod.onDisconnect(r).set({ online: false, lastChanged: dbMod.serverTimestamp() });
-          await dbMod.set(r, { online: true, lastChanged: dbMod.serverTimestamp() });
-          onChange?.();
-        } catch {
-        }
-      };
-      const listener = (isOn) => isOn && goOnline();
-      connectedListeners.add(listener);
-      if (connected) goOnline();
-      const onVis = () => document.visibilityState === "visible" && connected && goOnline();
-      document.addEventListener("visibilitychange", onVis);
-      return async (markOffline = true) => {
-        connectedListeners.delete(listener);
-        document.removeEventListener("visibilitychange", onVis);
-        if (markOffline) {
-          try {
-            await dbMod.onDisconnect(r).cancel();
-            await dbMod.set(r, { online: false, lastChanged: dbMod.serverTimestamp() });
-          } catch {
-          }
-        }
-      };
-    }
-    return {
-      uid,
-      call,
-      watchRoom,
-      startPresence,
-      serverNow: () => Date.now() + offset,
-      isConnected: () => connected,
-      onConnectedChange: (f) => {
-        connectedListeners.add(f);
-        return () => connectedListeners.delete(f);
-      }
-    };
-  }
-  function friendlyError(e) {
-    const code = String(e?.code || "");
-    let message = e?.message || "\u767C\u751F\u672A\u77E5\u932F\u8AA4";
-    if (e?.name === "AbortError" || code.includes("unavailable") || code.includes("deadline-exceeded") || /network|Failed to fetch|Load failed/i.test(message)) message = "\u7DB2\u8DEF\u9023\u7DDA\u4E0D\u7A69\u6216\u4F3A\u670D\u5668\u5FD9\u788C\u4E2D\uFF0C\u8ACB\u7A0D\u5F8C\u518D\u8A66";
-    else if (code.includes("internal") && !/[一-鿿]/.test(message)) message = "\u4F3A\u670D\u5668\u66AB\u6642\u7121\u6CD5\u8655\u7406\uFF0C\u8ACB\u7A0D\u5F8C\u518D\u8A66";
-    const err = new Error(message);
-    err.code = code;
-    err.engineCode = e?.details?.engineCode;
-    return err;
-  }
-  function newActionId() {
-    if (crypto.randomUUID) return crypto.randomUUID();
-    const b = new Uint8Array(16);
-    crypto.getRandomValues(b);
-    return [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
-  }
-
   // js/game-engine.js
   var ENGINE_VERSION = 1;
   var MIN_PLAYERS = 3;
@@ -2092,7 +1664,13 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
   var VALUES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
   var COPIES_PER_VALUE = 3;
   var TOTAL_CARDS = VALUES.length * COPIES_PER_VALUE;
-  var DEFAULT_REVEAL_MS = 2500;
+  var DEFAULT_REVEAL_MS = 3e3;
+  var REVEAL_CHOICES = Object.freeze([2e3, 3e3, 5e3, 7e3, 1e4]);
+  function snapRevealMs(ms) {
+    const n = Number(ms);
+    if (!Number.isFinite(n)) return DEFAULT_REVEAL_MS;
+    return REVEAL_CHOICES.reduce((best, c) => Math.abs(c - n) < Math.abs(best - n) ? c : best, REVEAL_CHOICES[0]);
+  }
   var MAX_PROCESSED_ACTIONS = 64;
   var DEAL_TABLE = Object.freeze({
     3: { hand: 9, table: 9 },
@@ -2488,6 +2066,15 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
     state.hands[to].push(cardId);
     state.cards[cardId].ownerId = to;
   }
+  function setRevealMs(prevState, ms, { now = Date.now() } = {}) {
+    const v = snapRevealMs(ms);
+    if (prevState.settings.revealMs === v) return prevState;
+    const state = cloneState(prevState);
+    state.settings = { ...state.settings, revealMs: v };
+    state.version += 1;
+    state.updatedAt = now;
+    return state;
+  }
   function cloneState(s2) {
     return typeof structuredClone === "function" ? structuredClone(s2) : JSON.parse(JSON.stringify(s2));
   }
@@ -2552,6 +2139,451 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
       }),
       swapChoice: state.swap && playerId in state.swap.choices ? state.swap.choices[playerId] : null
     };
+  }
+
+  // js/room.js
+  function logo() {
+    const el = toastArt("back");
+    el.classList.add("logo-mark");
+    return el;
+  }
+  function field(label, input, hint) {
+    return h("label", { class: "field" }, h("span", { class: "field-label" }, label), input, hint ? h("span", { class: "field-hint" }, hint) : null);
+  }
+  function avatarPicker(current, onPick) {
+    const row = h("div", { class: "avatar-picker", role: "radiogroup", "aria-label": "\u9078\u64C7\u982D\u50CF" });
+    for (const [k, emo] of Object.entries(AVATARS)) {
+      row.append(
+        h("button", {
+          type: "button",
+          class: `avatar-opt ${k === current ? "sel" : ""}`,
+          role: "radio",
+          "aria-checked": String(k === current),
+          "aria-label": k,
+          onclick: (e) => {
+            row.querySelectorAll(".avatar-opt").forEach((b) => {
+              b.classList.remove("sel");
+              b.setAttribute("aria-checked", "false");
+            });
+            e.currentTarget.classList.add("sel");
+            e.currentTarget.setAttribute("aria-checked", "true");
+            onPick(k);
+          }
+        }, emo)
+      );
+    }
+    return row;
+  }
+  function renderHome(root2, opts) {
+    const { prefs, recent, roomParam, configured, emulator } = opts;
+    let avatar = prefs.avatar || "fox";
+    const nick = h("input", { id: "nickname", type: "text", maxlength: 12, autocomplete: "nickname", enterkeyhint: "done", placeholder: "\u4F8B\u5982\uFF1A\u5C0F\u660E", value: prefs.nickname || "" });
+    const code = h("input", { id: "room-code", type: "text", inputmode: "numeric", pattern: "[0-9]*", maxlength: 6, autocomplete: "off", placeholder: "6 \u4F4D\u6578\u623F\u9593\u4EE3\u78BC", value: roomParam || "" });
+    const getNick = () => {
+      const v = nick.value.trim();
+      if (!v) {
+        toast("\u8ACB\u5148\u8F38\u5165\u66B1\u7A31", "warn");
+        nick.focus();
+        return null;
+      }
+      return v;
+    };
+    const save2 = () => opts.onPrefs({ nickname: nick.value.trim(), avatar });
+    const joinBlock = h(
+      "div",
+      { class: `card-panel ${roomParam ? "highlight" : ""}` },
+      h("h2", {}, roomParam ? `\u53D7\u9080\u52A0\u5165\u623F\u9593 ${roomParam}` : "\u52A0\u5165\u623F\u9593"),
+      field("\u623F\u9593\u4EE3\u78BC", code),
+      h(
+        "button",
+        {
+          class: "btn primary block",
+          id: "btn-join",
+          disabled: !configured,
+          onclick: () => {
+            const n = getNick();
+            if (!n) return;
+            const c = code.value.replace(/\D/g, "");
+            if (c.length !== 6) return toast("\u623F\u9593\u4EE3\u78BC\u5FC5\u9808\u662F 6 \u4F4D\u6578\u5B57", "warn");
+            save2();
+            opts.onJoin(c);
+          }
+        },
+        "\u52A0\u5165\u623F\u9593"
+      )
+    );
+    const recentBlock = recent.length ? h(
+      "div",
+      { class: "card-panel" },
+      h("h2", {}, "\u7E7C\u7E8C\u4E0A\u6B21\u904A\u6232"),
+      h(
+        "ul",
+        { class: "recent" },
+        recent.map(
+          (r) => h(
+            "li",
+            {},
+            h("button", { class: "btn block ghost", disabled: !configured, onclick: () => {
+              if (getNick()) {
+                save2();
+                opts.onContinue(r);
+              }
+            } }, h("strong", {}, r.roomId), " ", h("span", { class: "muted" }, r.name || ""), h("span", { class: "small muted" }, ` \xB7 ${new Date(r.at).toLocaleString("zh-TW", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}`))
+          )
+        )
+      ),
+      h("button", { class: "btn small ghost", disabled: !configured, onclick: () => {
+        if (getNick()) {
+          save2();
+          opts.onRecover();
+        }
+      } }, "\u4F7F\u7528\u623F\u4E3B\u7D66\u7684\u5EA7\u4F4D\u6062\u5FA9\u78BC")
+    ) : null;
+    root2.replaceChildren(
+      h(
+        "main",
+        { class: "home" },
+        h("header", { class: "hero" }, logo(), h("h1", {}, h("span", { class: "hero-title" }, "\u8A18\u61B6\u70E4\u5410\u53F8"), h("small", {}, "\u8A18\u61B6\u63A8\u7406\u6578\u5B57\u724C")), h("p", { class: "muted" }, "3\uFF5E6 \u4EBA\u5373\u6642\u9023\u7DDA \xB7 \u514D\u8A3B\u518A \xB7 \u624B\u6A5F\u96FB\u8166\u90FD\u80FD\u73A9")),
+        opts.standalone ? h("div", { class: "notice warn", role: "note", id: "standalone-notice" }, "\u9019\u662F\u96E2\u7DDA\u9810\u89BD\u7248\uFF08standalone.html\uFF09\uFF0C\u53EA\u80FD\u73A9\u55AE\u6A5F\u7DF4\u7FD2\u3002\u591A\u4EBA\u9023\u7DDA\u8ACB\u4F7F\u7528\u6B63\u5F0F\u7DB2\u7AD9\u7684 index.html\u3002") : !configured ? h("div", { class: "notice warn", role: "note" }, "\u591A\u4EBA\u9023\u7DDA\u5C1A\u672A\u8A2D\u5B9A\uFF08\u9700\u8981\u90E8\u7F72 Firebase \u5F8C\u7AEF\uFF0C\u8ACB\u898B README\uFF09\u3002\u76EE\u524D\u53EF\u4EE5\u5148\u73A9\u300C\u55AE\u6A5F\u7DF4\u7FD2\u300D\u3002") : emulator ? h("div", { class: "notice", role: "note" }, "\u958B\u767C\u6A21\u5F0F\uFF1A\u5DF2\u9023\u7DDA\u5230\u672C\u6A5F Firebase Emulator") : null,
+        h("div", { class: "card-panel" }, h("h2", {}, "\u4F60\u7684\u66B1\u7A31"), field("\u66B1\u7A31", nick, "\u53EA\u9700\u8981\u66B1\u7A31\uFF0C\u7CFB\u7D71\u6703\u81EA\u52D5\u5EFA\u7ACB\u533F\u540D\u8EAB\u5206"), h("div", { class: "field-label" }, "\u982D\u50CF"), avatarPicker(avatar, (a) => {
+          avatar = a;
+          save2();
+        })),
+        roomParam ? joinBlock : null,
+        h(
+          "div",
+          { class: "card-panel actions" },
+          h("button", { class: "btn primary block", id: "btn-create", disabled: !configured, onclick: () => {
+            if (getNick()) {
+              save2();
+              opts.onCreate();
+            }
+          } }, "\uFF0B \u5EFA\u7ACB\u623F\u9593"),
+          h("button", { class: "btn block", id: "btn-offline", onclick: () => {
+            save2();
+            opts.onOffline();
+          } }, "\u{1F916} \u55AE\u6A5F\u7DF4\u7FD2\uFF08\u96E2\u7DDA\uFF09"),
+          h("div", { class: "row" }, h("button", { class: "btn ghost", onclick: opts.onRules }, "\u{1F4D6} \u904A\u6232\u898F\u5247"), h("button", { class: "btn ghost", onclick: opts.onSettings }, "\u{1F50A} \u97F3\u6548\u8207\u52D5\u756B"))
+        ),
+        roomParam ? null : joinBlock,
+        recentBlock
+      )
+    );
+    if (!prefs.nickname) setTimeout(() => nick.focus({ preventScroll: true }), 50);
+  }
+  function settingsForm(initial = {}) {
+    const s2 = { maxPlayers: 4, mode: "standard", teamMode: false, turnTimeLimitSec: 0, soundEnabled: true, revealMs: DEFAULT_REVEAL_MS, ...initial };
+    const name = h("input", { id: "room-name", type: "text", maxlength: 20, placeholder: "\u4F8B\u5982\uFF1A\u9031\u4E94\u684C\u904A\u591C", value: initial.roomName || "" });
+    const max = h("select", { id: "max-players" }, [3, 4, 5, 6].map((n) => h("option", { value: n, selected: s2.maxPlayers === n }, `${n} \u4EBA`)));
+    const mode = h("select", { id: "mode" }, h("option", { value: "simple", selected: s2.mode === "simple" }, "\u7C21\u6613\u6A21\u5F0F\uFF08\u4EFB\u4E09\u7D44\u7372\u52DD\uFF09"), h("option", { value: "standard", selected: s2.mode === "standard" }, "\u6A19\u6E96\u6A21\u5F0F\uFF08\u5169\u7D44\u9023\u9396\u7372\u52DD\uFF09"));
+    const team = h("input", { id: "team-mode", type: "checkbox", checked: s2.teamMode });
+    const limit = h("select", { id: "time-limit" }, [[0, "\u4E0D\u9650\u6642"], [30, "30 \u79D2"], [60, "60 \u79D2"], [90, "90 \u79D2"], [120, "120 \u79D2"]].map(([v, l]) => h("option", { value: v, selected: s2.turnTimeLimitSec === v }, l)));
+    const sound = h("input", { id: "room-sound", type: "checkbox", checked: s2.soundEnabled });
+    const reveal = h("select", { id: "reveal-ms" }, REVEAL_CHOICES.map((v) => h("option", { value: v, selected: snapRevealMs(s2.revealMs) === v }, `${v / 1e3} \u79D2`)));
+    const teamHint = h("span", { class: "field-hint" }, "\u5718\u968A\u6A21\u5F0F\u9700\u8981\u525B\u597D 4 \u6216 6 \u4EBA");
+    const syncTeam = () => {
+      [...max.options].forEach((o) => o.disabled = team.checked && !["4", "6"].includes(o.value));
+      if (team.checked && !["4", "6"].includes(max.value)) max.value = "4";
+    };
+    team.addEventListener("change", syncTeam);
+    syncTeam();
+    const el = h(
+      "div",
+      { class: "form" },
+      field("\u623F\u9593\u540D\u7A31", name),
+      field("\u73A9\u5BB6\u4EBA\u6578\u4E0A\u9650", max),
+      field("\u904A\u6232\u6A21\u5F0F", mode),
+      h("label", { class: "check" }, team, h("span", {}, "\u5718\u968A\u6A21\u5F0F\uFF08\u5169\u4EBA\u4E00\u968A\uFF0C\u968A\u53CB\u5EA7\u4F4D\u76F8\u5C0D\uFF09")),
+      teamHint,
+      field("\u56DE\u5408\u6642\u9593\u9650\u5236", limit),
+      field("\u7FFB\u724C\u7D50\u679C\u5C55\u793A\u6642\u9593", reveal),
+      h("label", { class: "check" }, sound, h("span", {}, "\u958B\u555F\u904A\u6232\u97F3\u6548"))
+    );
+    return {
+      el,
+      value: () => ({
+        roomName: name.value.trim(),
+        settings: { maxPlayers: Number(max.value), mode: mode.value, teamMode: team.checked, turnTimeLimitSec: Number(limit.value), soundEnabled: sound.checked, revealMs: Number(reveal.value) }
+      })
+    };
+  }
+  function renderCreate(root2, { onSubmit, onBack }) {
+    const form = settingsForm();
+    const btn = h("button", { class: "btn primary block", id: "btn-create-submit" }, "\u5EFA\u7ACB\u623F\u9593");
+    btn.addEventListener("click", async () => {
+      btn.disabled = true;
+      btn.textContent = "\u5EFA\u7ACB\u4E2D\u2026";
+      try {
+        await onSubmit(form.value());
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "\u5EFA\u7ACB\u623F\u9593";
+      }
+    });
+    root2.replaceChildren(h("main", { class: "page" }, h("header", { class: "page-head" }, h("button", { class: "icon-btn", "aria-label": "\u8FD4\u56DE", onclick: onBack }, "\u2190"), h("h1", {}, "\u5EFA\u7ACB\u623F\u9593")), h("div", { class: "card-panel" }, form.el, btn)));
+  }
+  var MODE_TEXT = (s2) => `${s2.teamMode ? "\u5718\u968A" : "\u500B\u4EBA"} \xB7 ${s2.mode === "simple" ? "\u7C21\u6613" : "\u6A19\u6E96"}\u6A21\u5F0F \xB7 ${s2.turnTimeLimitSec ? `\u6BCF\u56DE\u5408 ${s2.turnTimeLimitSec} \u79D2` : "\u4E0D\u9650\u6642"} \xB7 \u5C55\u793A ${s2.revealMs / 1e3} \u79D2`;
+  function renderWaiting(root2, m, a) {
+    const { room, players, presence, me } = m;
+    const list = Object.values(players || {}).sort((x, y) => x.seat - y.seat);
+    const isHost = room.hostId === me;
+    const meP = players[me];
+    const n = list.length;
+    const s2 = room.settings;
+    const notReady = list.filter((p) => p.uid !== room.hostId && !p.ready);
+    let blocker = "";
+    if (n < 3) blocker = "\u81F3\u5C11\u9700\u8981 3 \u4F4D\u73A9\u5BB6";
+    else if (s2.teamMode && n !== 4 && n !== 6) blocker = "\u5718\u968A\u6A21\u5F0F\u9700\u8981\u525B\u597D 4 \u6216 6 \u4F4D\u73A9\u5BB6";
+    else if (notReady.length) blocker = `\u7B49\u5F85 ${notReady.length} \u4F4D\u73A9\u5BB6\u6E96\u5099`;
+    const invite = m.inviteUrl;
+    root2.replaceChildren(
+      h(
+        "main",
+        { class: "page waiting" },
+        h("header", { class: "page-head" }, h("h1", {}, room.name || "\u7B49\u5F85\u5BA4")),
+        h(
+          "section",
+          { class: "card-panel code-panel" },
+          h("div", { class: "muted small" }, "\u623F\u9593\u4EE3\u78BC"),
+          h("div", { class: "room-code", id: "room-code-display", "aria-label": `\u623F\u9593\u4EE3\u78BC ${room.roomId}` }, room.roomId),
+          h("div", { class: "invite" }, h("input", { class: "invite-url", readonly: true, value: invite, "aria-label": "\u9080\u8ACB\u9023\u7D50", onfocus: (e) => e.target.select() })),
+          h("div", { class: "row" }, navigator.share ? h("button", { class: "btn primary", onclick: a.onShare }, "\u{1F4E4} \u5206\u4EAB\u9080\u8ACB") : null, h("button", { class: "btn", id: "btn-copy", onclick: a.onCopy }, "\u{1F4CB} \u8907\u88FD\u9023\u7D50"))
+        ),
+        h("section", { class: "card-panel" }, h("h2", {}, `\u73A9\u5BB6 ${n} / ${s2.maxPlayers}`), h("p", { class: "small muted" }, MODE_TEXT(s2)), h("ul", { class: "player-list" }, list.map((p) => {
+          const online = presence?.[p.uid]?.online;
+          return h(
+            "li",
+            { class: `player ${online ? "" : "offline"}` },
+            h("span", { class: "avatar" }, avatarOf(p.avatar)),
+            h("span", { class: "pname" }, p.nickname, p.uid === me ? h("span", { class: "tag" }, "\u4F60") : null),
+            p.uid === room.hostId ? h("span", { class: "crown", "aria-label": "\u623F\u4E3B" }, "\u{1F451}") : null,
+            h("span", { class: `dot ${online ? "on" : "off"}`, "aria-label": online ? "\u5728\u7DDA" : "\u96E2\u7DDA" }),
+            h("span", { class: `ready ${p.uid === room.hostId || p.ready ? "yes" : ""}` }, p.uid === room.hostId ? "\u623F\u4E3B" : p.ready ? "\u5DF2\u6E96\u5099" : "\u672A\u6E96\u5099"),
+            isHost && p.uid !== me && room.status !== "lobby" ? null : null
+          );
+        }))),
+        h(
+          "section",
+          { class: "card-panel actions" },
+          isHost ? [
+            h("button", { class: "btn primary block", id: "btn-start", disabled: !!blocker, onclick: a.onStart }, blocker || "\u958B\u59CB\u904A\u6232"),
+            h("button", { class: "btn block", onclick: a.onEditSettings }, "\u2699 \u4FEE\u6539\u623F\u9593\u8A2D\u5B9A")
+          ] : h("button", { class: `btn block ${meP?.ready ? "" : "primary"}`, id: "btn-ready", onclick: () => a.onReady(!meP?.ready) }, meP?.ready ? "\u53D6\u6D88\u6E96\u5099" : "\u6211\u6E96\u5099\u597D\u4E86"),
+          h("button", { class: "btn ghost block", id: "btn-leave", onclick: a.onLeave }, "\u96E2\u958B\u623F\u9593")
+        )
+      )
+    );
+  }
+  function renderOfflineSetup(root2, { onStart, onBack }) {
+    const bots = h("select", { id: "bot-count" }, [2, 3, 4, 5].map((n) => h("option", { value: n, selected: n === 3 }, `${n} \u4F4D\u96FB\u8166\u73A9\u5BB6\uFF08\u5171 ${n + 1} \u4EBA\uFF09`)));
+    const mode = h("select", { id: "off-mode" }, h("option", { value: "simple" }, "\u7C21\u6613\u6A21\u5F0F"), h("option", { value: "standard", selected: true }, "\u6A19\u6E96\u6A21\u5F0F"));
+    const team = h("input", { type: "checkbox", id: "off-team" });
+    const diff = h("select", { id: "difficulty" }, h("option", { value: "easy" }, "\u7C21\u55AE"), h("option", { value: "normal", selected: true }, "\u666E\u901A"));
+    const sync = () => {
+      [...bots.options].forEach((o) => o.disabled = team.checked && !["3", "5"].includes(o.value));
+      if (team.checked && !["3", "5"].includes(bots.value)) bots.value = "3";
+    };
+    team.addEventListener("change", sync);
+    root2.replaceChildren(
+      h(
+        "main",
+        { class: "page" },
+        h("header", { class: "page-head" }, h("button", { class: "icon-btn", "aria-label": "\u8FD4\u56DE", onclick: onBack }, "\u2190"), h("h1", {}, "\u55AE\u6A5F\u7DF4\u7FD2")),
+        h("div", { class: "notice", role: "note" }, "\u55AE\u6A5F\u7DF4\u7FD2\u5B8C\u5168\u5728\u9019\u53F0\u88DD\u7F6E\u4E0A\u57F7\u884C\uFF0C\u4E0D\u6703\u9023\u7DDA\uFF0C\u4E5F\u4E0D\u6703\u5132\u5B58\u9032\u5EA6\u3002\u96FB\u8166\u73A9\u5BB6\u53EA\u80FD\u770B\u5230\u516C\u958B\u8CC7\u8A0A\u8207\u81EA\u5DF1\u7684\u624B\u724C\u3002"),
+        h(
+          "div",
+          { class: "card-panel form" },
+          field("\u96FB\u8166\u73A9\u5BB6", bots),
+          field("\u904A\u6232\u6A21\u5F0F", mode),
+          h("label", { class: "check" }, team, h("span", {}, "\u5718\u968A\u6A21\u5F0F\uFF084 \u6216 6 \u4EBA\uFF09")),
+          field("\u96FB\u8166\u96E3\u5EA6", diff),
+          h("button", { class: "btn primary block", id: "btn-offline-start", onclick: () => onStart({ botCount: Number(bots.value), mode: mode.value, teamMode: team.checked, difficulty: diff.value }) }, "\u958B\u59CB\u7DF4\u7FD2")
+        ),
+        h("div", { class: "card-panel demo-cards", "aria-hidden": "true" }, [1, 4, 7, 9, 12].map((v) => cardFace(v, "mini")))
+      )
+    );
+  }
+
+  // js/firebase-config.js
+  var FIREBASE_SDK_VERSION = "13.4.0";
+  var PRODUCTION_CONFIG = {
+    apiKey: "AIzaSyCDqqGBB-3r1bv9KRuWcXR3-Iojr9bD8XY",
+    authDomain: "memory-toast-763ce.firebaseapp.com",
+    databaseURL: "https://memory-toast-763ce-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "memory-toast-763ce",
+    storageBucket: "memory-toast-763ce.firebasestorage.app",
+    messagingSenderId: "487636370544",
+    appId: "1:487636370544:web:f687faca21f386c4e260b5",
+    measurementId: "G-VPJ37X6MWW"
+  };
+  var PRODUCTION_API_URL = "https://memory-toast-api.genechen9898.workers.dev";
+  var EMULATOR_CONFIG = {
+    apiKey: "demo-api-key",
+    authDomain: "demo-trio.firebaseapp.com",
+    databaseURL: "http://127.0.0.1:9000/?ns=demo-trio-default-rtdb",
+    projectId: "demo-trio",
+    appId: "1:1:web:demo"
+  };
+  function getFirebaseSetup() {
+    if (globalThis.TRIO_STANDALONE) return { config: null, apiUrl: null, useEmulator: false, configured: false, standalone: true, emulatorHost: "" };
+    const host = typeof location !== "undefined" ? location.hostname : "";
+    const params = typeof location !== "undefined" ? new URLSearchParams(location.search) : new URLSearchParams();
+    const isLocal = host === "localhost" || host === "127.0.0.1";
+    const useEmulator = isLocal && !params.has("prod");
+    const config = useEmulator ? EMULATOR_CONFIG : PRODUCTION_CONFIG;
+    const apiUrl = useEmulator ? `http://${host}:8787` : PRODUCTION_API_URL;
+    const configured = useEmulator || ![...Object.values(PRODUCTION_CONFIG), PRODUCTION_API_URL].some((v) => String(v).includes("YOUR_"));
+    return { config, apiUrl, useEmulator, configured, emulatorHost: host || "127.0.0.1" };
+  }
+
+  // js/multiplayer.js
+  var CDN = `https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VERSION}`;
+  var conn = null;
+  function isConfigured() {
+    return getFirebaseSetup().configured;
+  }
+  function connect() {
+    if (!conn) conn = doConnect().catch((e) => {
+      conn = null;
+      throw e;
+    });
+    return conn;
+  }
+  async function doConnect() {
+    const setup = getFirebaseSetup();
+    if (!setup.configured) throw new Error("\u591A\u4EBA\u9023\u7DDA\u5C1A\u672A\u8A2D\u5B9A\uFF1A\u8ACB\u4F9D\u7167 README \u586B\u5BEB js/firebase-config.js");
+    const [appMod, authMod, dbMod] = await Promise.all([
+      import(`${CDN}/firebase-app.js`),
+      import(`${CDN}/firebase-auth.js`),
+      import(`${CDN}/firebase-database.js`)
+    ]);
+    const app2 = appMod.initializeApp(setup.config);
+    const auth = authMod.getAuth(app2);
+    const db = dbMod.getDatabase(app2);
+    if (setup.useEmulator) {
+      const host = setup.emulatorHost;
+      authMod.connectAuthEmulator(auth, `http://${host}:9099`, { disableWarnings: true });
+      dbMod.connectDatabaseEmulator(db, host, 9e3);
+    }
+    await auth.authStateReady();
+    if (!auth.currentUser) await authMod.signInAnonymously(auth);
+    const uid = auth.currentUser.uid;
+    let offset = 0;
+    dbMod.onValue(dbMod.ref(db, ".info/serverTimeOffset"), (s2) => offset = s2.val() || 0);
+    const connectedListeners = /* @__PURE__ */ new Set();
+    let connected = false;
+    dbMod.onValue(dbMod.ref(db, ".info/connected"), (s2) => {
+      connected = !!s2.val();
+      connectedListeners.forEach((f) => f(connected));
+    });
+    async function call(op, data = {}) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 3e4);
+      try {
+        const token = await auth.currentUser.getIdToken();
+        const r = await fetch(`${setup.apiUrl}/api`, {
+          method: "POST",
+          headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+          body: JSON.stringify({ op, ...data }),
+          signal: ctrl.signal
+        });
+        const body = await r.json().catch(() => ({}));
+        if (!r.ok || body.error) {
+          const busy = !body.error && (r.status === 429 || r.status === 503);
+          const e = new Error(body.error?.message || (busy ? "\u76EE\u524D\u73A9\u5BB6\u592A\u591A\uFF0C\u4F3A\u670D\u5668\u5FD9\u788C\u4E2D\uFF0C\u8ACB\u7A0D\u5F8C\u518D\u8A66" : `\u4F3A\u670D\u5668\u932F\u8AA4\uFF08${r.status}\uFF09`));
+          e.code = body.error?.code || "internal";
+          e.details = body.error?.details;
+          throw e;
+        }
+        return body.result;
+      } catch (e) {
+        throw friendlyError(e);
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    function watchRoom(roomId, cb) {
+      const snap = { room: void 0, players: void 0, presence: {}, pub: null, hand: null, error: null };
+      const unsubs = [];
+      const fire = () => cb({ ...snap });
+      const sub = (path, key, parse) => {
+        unsubs.push(
+          dbMod.onValue(
+            dbMod.ref(db, path),
+            (s2) => {
+              const v = s2.val();
+              snap[key] = parse ? v ? parse(v) : null : v;
+              fire();
+            },
+            (err) => {
+              snap.error = err;
+              fire();
+            }
+          )
+        );
+      };
+      sub(`rooms/${roomId}`, "room");
+      sub(`players/${roomId}`, "players");
+      sub(`presence/${roomId}`, "presence");
+      sub(`publicGameState/${roomId}`, "pub", (v) => JSON.parse(v.data));
+      sub(`privateHands/${roomId}/${uid}`, "hand", (v) => JSON.parse(v.data));
+      return () => unsubs.forEach((u) => u());
+    }
+    function startPresence(roomId, onChange) {
+      const r = dbMod.ref(db, `presence/${roomId}/${uid}`);
+      const goOnline = async () => {
+        try {
+          await dbMod.onDisconnect(r).set({ online: false, lastChanged: dbMod.serverTimestamp() });
+          await dbMod.set(r, { online: true, lastChanged: dbMod.serverTimestamp() });
+          onChange?.();
+        } catch {
+        }
+      };
+      const listener = (isOn) => isOn && goOnline();
+      connectedListeners.add(listener);
+      if (connected) goOnline();
+      const onVis = () => document.visibilityState === "visible" && connected && goOnline();
+      document.addEventListener("visibilitychange", onVis);
+      return async (markOffline = true) => {
+        connectedListeners.delete(listener);
+        document.removeEventListener("visibilitychange", onVis);
+        if (markOffline) {
+          try {
+            await dbMod.onDisconnect(r).cancel();
+            await dbMod.set(r, { online: false, lastChanged: dbMod.serverTimestamp() });
+          } catch {
+          }
+        }
+      };
+    }
+    return {
+      uid,
+      call,
+      watchRoom,
+      startPresence,
+      serverNow: () => Date.now() + offset,
+      isConnected: () => connected,
+      onConnectedChange: (f) => {
+        connectedListeners.add(f);
+        return () => connectedListeners.delete(f);
+      }
+    };
+  }
+  function friendlyError(e) {
+    const code = String(e?.code || "");
+    let message = e?.message || "\u767C\u751F\u672A\u77E5\u932F\u8AA4";
+    if (e?.name === "AbortError" || code.includes("unavailable") || code.includes("deadline-exceeded") || /network|Failed to fetch|Load failed/i.test(message)) message = "\u7DB2\u8DEF\u9023\u7DDA\u4E0D\u7A69\u6216\u4F3A\u670D\u5668\u5FD9\u788C\u4E2D\uFF0C\u8ACB\u7A0D\u5F8C\u518D\u8A66";
+    else if (code.includes("internal") && !/[一-鿿]/.test(message)) message = "\u4F3A\u670D\u5668\u66AB\u6642\u7121\u6CD5\u8655\u7406\uFF0C\u8ACB\u7A0D\u5F8C\u518D\u8A66";
+    const err = new Error(message);
+    err.code = code;
+    err.engineCode = e?.details?.engineCode;
+    return err;
+  }
+  function newActionId() {
+    if (crypto.randomUUID) return crypto.randomUUID();
+    const b = new Uint8Array(16);
+    crypto.getRandomValues(b);
+    return [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
   }
 
   // js/bot.js
@@ -2711,7 +2743,7 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
     } while (x >= limit);
     return x % n;
   }
-  function createLocalGame({ nickname, avatar, botCount = 3, mode = "standard", teamMode = false, difficulty = "normal", revealMs = 2500, onUpdate, onError }) {
+  function createLocalGame({ nickname, avatar, botCount = 3, mode = "standard", teamMode = false, difficulty = "normal", revealMs = DEFAULT_REVEAL_MS, onUpdate, onError }) {
     const me = "me";
     const ids = [me, ...Array.from({ length: botCount }, (_, i) => `bot${i + 1}`)];
     const people = { [me]: { nickname: nickname || "\u6211", avatar, isHost: false } };
@@ -2790,6 +2822,15 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
     return {
       me,
       people,
+      get revealMs() {
+        return state.settings.revealMs;
+      },
+      /** 遊戲中更改翻牌結果展示時間（下一局也沿用） */
+      setRevealMs(ms) {
+        revealMs = snapRevealMs(ms);
+        state = setRevealMs(state, revealMs, { now: Date.now() });
+        emit();
+      },
       reveal(move) {
         try {
           apply({ ...move, playerId: me, actionId: crypto.randomUUID ? crypto.randomUUID() : String(Math.random()), expectedVersion: state.version });
@@ -2884,22 +2925,37 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
       onRecover: recoverWithCode,
       onOffline: showOfflineSetup,
       onRules: showRules,
-      onSettings: showSettings
+      onSettings: () => showSettings()
     });
     window.scrollTo(0, 0);
   }
   function showRules() {
     modal("\u904A\u6232\u898F\u5247", rulesContent(), [{ label: "\u6211\u77E5\u9053\u4E86", value: true, kind: "primary" }]);
   }
-  function showSettings() {
+  function showSettings(reveal = null) {
     const p = getPrefs();
     const sound = h("input", { type: "checkbox", id: "pref-sound", checked: p.sound });
     const motion = h("input", { type: "checkbox", id: "pref-motion", checked: p.reducedMotion });
-    const body = h("div", { class: "form" }, h("label", { class: "check" }, sound, h("span", {}, "\u958B\u555F\u97F3\u6548")), h("label", { class: "check" }, motion, h("span", {}, "\u6E1B\u5C11\u52D5\u756B")), h("p", { class: "small muted" }, "iPhone \u9700\u5148\u9EDE\u4E00\u4E0B\u756B\u9762\u624D\u6703\u64AD\u653E\u97F3\u6548\uFF1B\u8ACB\u78BA\u8A8D\u624B\u6A5F\u672A\u958B\u555F\u975C\u97F3\u6A21\u5F0F\u3002"));
-    modal("\u97F3\u6548\u8207\u52D5\u756B", body, [{ label: "\u5B8C\u6210", value: true, kind: "primary" }]).then(() => {
+    let revealSel = null;
+    let revealField = null;
+    if (reveal) {
+      const cur = snapRevealMs(reveal.value);
+      if (reveal.canEdit) {
+        revealSel = h("select", { id: "pref-reveal" }, REVEAL_CHOICES.map((v) => h("option", { value: v, selected: v === cur }, `${v / 1e3} \u79D2`)));
+        revealField = h("label", { class: "field" }, h("span", {}, "\u7FFB\u724C\u7D50\u679C\u5C55\u793A\u6642\u9593"), revealSel, h("span", { class: "small muted" }, "\u5F9E\u4E0B\u4E00\u6B21\u7FFB\u724C\u958B\u59CB\u751F\u6548\uFF0C\u6240\u6709\u73A9\u5BB6\u90FD\u6703\u5957\u7528"));
+      } else {
+        revealField = h("p", { class: "small" }, `\u7FFB\u724C\u7D50\u679C\u5C55\u793A\u6642\u9593\uFF1A${cur / 1e3} \u79D2\uFF08\u7531\u623F\u4E3B\u8A2D\u5B9A\uFF09`);
+      }
+    }
+    const body = h("div", { class: "form" }, revealField, h("label", { class: "check" }, sound, h("span", {}, "\u958B\u555F\u97F3\u6548")), h("label", { class: "check" }, motion, h("span", {}, "\u6E1B\u5C11\u52D5\u756B")), h("p", { class: "small muted" }, "iPhone \u9700\u5148\u9EDE\u4E00\u4E0B\u756B\u9762\u624D\u6703\u64AD\u653E\u97F3\u6548\uFF1B\u8ACB\u78BA\u8A8D\u624B\u6A5F\u672A\u958B\u555F\u975C\u97F3\u6A21\u5F0F\u3002"));
+    modal(reveal ? "\u904A\u6232\u8A2D\u5B9A" : "\u97F3\u6548\u8207\u52D5\u756B", body, [{ label: "\u5B8C\u6210", value: true, kind: "primary" }]).then(() => {
       setPrefs({ sound: sound.checked, reducedMotion: motion.checked });
       applyPrefs();
       if (sound.checked) play("click");
+      if (revealSel) {
+        const ms = Number(revealSel.value);
+        if (ms !== snapRevealMs(reveal.value)) reveal.onChange(ms);
+      }
     });
   }
   async function withNet(fn) {
@@ -3172,7 +3228,15 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
   async function onlineMenu(roomId, k, call, report) {
     const status = app.snap?.pub?.status;
     if (k === "rules") return showRules();
-    if (k === "settings") return showSettings();
+    if (k === "settings") {
+      const snap = app.snap;
+      const value = snap?.pub?.settings?.revealMs ?? snap?.room?.settings?.revealMs;
+      return showSettings({
+        value,
+        canEdit: snap?.room?.hostId === app.net.uid,
+        onChange: (ms) => call("setRevealMs", { revealMs: ms }).then(() => toast(`\u7FFB\u724C\u5C55\u793A\u6642\u9593\u6539\u70BA ${ms / 1e3} \u79D2`, "ok")).catch(report)
+      });
+    }
     if (k === "leave") return leaveRoom(roomId);
     if (k === "pause") return call("pause").catch(report);
     if (k === "resume") return call("resume").catch(report);
@@ -3243,7 +3307,16 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
       onWinAction: (k) => k === "again" ? app.local.restart() : showHome(),
       onMenu: async (k) => {
         if (k === "rules") return showRules();
-        if (k === "settings") return showSettings();
+        if (k === "settings") {
+          return showSettings({
+            value: app.local?.revealMs,
+            canEdit: true,
+            onChange: (ms) => {
+              app.local?.setRevealMs(ms);
+              toast(`\u7FFB\u724C\u5C55\u793A\u6642\u9593\u6539\u70BA ${ms / 1e3} \u79D2`, "ok");
+            }
+          });
+        }
         if (k === "restart" && await confirmDialog("\u91CD\u65B0\u958B\u5C40", "\u91CD\u65B0\u6D17\u724C\u958B\u59CB\u65B0\u7684\u4E00\u5C40\uFF1F", "\u91CD\u65B0\u958B\u5C40")) return app.local.restart();
         if (k === "leave" && await confirmDialog("\u96E2\u958B\u7DF4\u7FD2", "\u55AE\u6A5F\u7DF4\u7FD2\u4E0D\u6703\u5132\u5B58\u9032\u5EA6\uFF0C\u78BA\u5B9A\u96E2\u958B\uFF1F", "\u96E2\u958B")) return showHome();
       }

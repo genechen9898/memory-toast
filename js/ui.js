@@ -2,7 +2,7 @@
  * 畫面、卡牌插畫與動畫。
  * 安全：所有使用者輸入（暱稱、房間名稱）一律以 textContent 寫入，不使用 innerHTML。
  */
-import { play } from './audio.js?v=781a152c3d';
+import { play } from './audio.js?v=f89ac5f45d';
 
 // ---------------------------------------------------------------------------
 // DOM 小工具

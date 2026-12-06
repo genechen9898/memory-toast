@@ -125,9 +125,9 @@ test('6. 兩張不同數字時正確結束回合並鎖定展示時間', () => {
   assert.equal(s.lastResult.type, 'fail');
   assert.deepEqual(s.lastResult.revealed.map((r) => r.value), [7, 8]);
   for (const cid of s.table) assert.equal(s.cards[cid].status, 'hidden', '牌放回原位並蓋回');
-  assert.equal(s.lockedUntil, NOW + 2500);
+  assert.equal(s.lockedUntil, NOW + E.DEFAULT_REVEAL_MS);
   assert.throws(() => act(s, T(0, 'p2'), NOW + 100), (e) => e.code === 'LOCKED');
-  const s2 = act(s, T(0, 'p2'), NOW + 2600);
+  const s2 = act(s, T(0, 'p2'), NOW + E.DEFAULT_REVEAL_MS + 100);
   assert.equal(s2.turn.revealed.length, 1);
   assert.equal(s2.lastResult, null, '新回合翻牌後清除上一回合展示');
 });
@@ -415,4 +415,17 @@ test('電腦玩家：普通難度會利用記憶配對', () => {
   observe(mem, pub);
   const move = chooseAction({ pub, hand: E.toPrivateHand(s, 'p3'), me: 'p3' }, mem, 'normal', () => 0.99);
   assert.deepEqual(move, { actionType: 'revealTable', slot: 0 });
+});
+
+test('翻牌展示時間：只能選 2／3／5／7／10 秒，遊戲中更改會更新版本', () => {
+  assert.deepEqual([...E.REVEAL_CHOICES], [2000, 3000, 5000, 7000, 10000]);
+  assert.equal(E.snapRevealMs(2500), 2000);
+  assert.equal(E.snapRevealMs(6100), 7000);
+  assert.equal(E.snapRevealMs('abc'), E.DEFAULT_REVEAL_MS);
+  const g = newGame(3);
+  const g2 = E.setRevealMs(g, 7000, { now: NOW });
+  assert.equal(g2.settings.revealMs, 7000);
+  assert.equal(g2.version, g.version + 1);
+  assert.equal(g.settings.revealMs, E.DEFAULT_REVEAL_MS, '不改動原本的狀態');
+  assert.equal(E.setRevealMs(g2, 7000), g2, '相同數值不產生新版本');
 });

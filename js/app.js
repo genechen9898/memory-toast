@@ -1,13 +1,14 @@
 /**
  * 主程式：畫面切換、多人連線流程、單機練習。
  */
-import * as Store from './storage.js?v=781a152c3d';
-import { installAudioUnlock, setSoundEnabled, play } from './audio.js?v=781a152c3d';
-import { h, toast, modal, confirmDialog, createGameView, rulesContent, avatarOf } from './ui.js?v=781a152c3d';
-import { renderHome, renderCreate, renderWaiting, renderOfflineSetup, settingsForm } from './room.js?v=781a152c3d';
-import { connect, isConfigured, newActionId } from './multiplayer.js?v=781a152c3d';
-import { getFirebaseSetup } from './firebase-config.js?v=781a152c3d';
-import { createLocalGame } from './local-game.js?v=781a152c3d';
+import * as Store from './storage.js?v=f89ac5f45d';
+import { installAudioUnlock, setSoundEnabled, play } from './audio.js?v=f89ac5f45d';
+import { h, toast, modal, confirmDialog, createGameView, rulesContent, avatarOf } from './ui.js?v=f89ac5f45d';
+import { renderHome, renderCreate, renderWaiting, renderOfflineSetup, settingsForm } from './room.js?v=f89ac5f45d';
+import { connect, isConfigured, newActionId } from './multiplayer.js?v=f89ac5f45d';
+import { getFirebaseSetup } from './firebase-config.js?v=f89ac5f45d';
+import { createLocalGame } from './local-game.js?v=f89ac5f45d';
+import { REVEAL_CHOICES, snapRevealMs } from './game-engine.js?v=f89ac5f45d';
 
 const root = document.getElementById('app');
 const app = {
@@ -96,7 +97,7 @@ function showHome() {
     onRecover: recoverWithCode,
     onOffline: showOfflineSetup,
     onRules: showRules,
-    onSettings: showSettings,
+    onSettings: () => showSettings(),
   });
   window.scrollTo(0, 0);
 }
@@ -105,15 +106,34 @@ function showRules() {
   modal('遊戲規則', rulesContent(), [{ label: '我知道了', value: true, kind: 'primary' }]);
 }
 
-function showSettings() {
+/**
+ * 設定視窗。遊戲中會多一個「翻牌結果展示時間」：
+ * reveal = { value, canEdit, onChange(ms) }（多人連線只有房主能改，其他人只看得到目前設定）
+ */
+function showSettings(reveal = null) {
   const p = Store.getPrefs();
   const sound = h('input', { type: 'checkbox', id: 'pref-sound', checked: p.sound });
   const motion = h('input', { type: 'checkbox', id: 'pref-motion', checked: p.reducedMotion });
-  const body = h('div', { class: 'form' }, h('label', { class: 'check' }, sound, h('span', {}, '開啟音效')), h('label', { class: 'check' }, motion, h('span', {}, '減少動畫')), h('p', { class: 'small muted' }, 'iPhone 需先點一下畫面才會播放音效；請確認手機未開啟靜音模式。'));
-  modal('音效與動畫', body, [{ label: '完成', value: true, kind: 'primary' }]).then(() => {
+  let revealSel = null;
+  let revealField = null;
+  if (reveal) {
+    const cur = snapRevealMs(reveal.value);
+    if (reveal.canEdit) {
+      revealSel = h('select', { id: 'pref-reveal' }, REVEAL_CHOICES.map((v) => h('option', { value: v, selected: v === cur }, `${v / 1000} 秒`)));
+      revealField = h('label', { class: 'field' }, h('span', {}, '翻牌結果展示時間'), revealSel, h('span', { class: 'small muted' }, '從下一次翻牌開始生效，所有玩家都會套用'));
+    } else {
+      revealField = h('p', { class: 'small' }, `翻牌結果展示時間：${cur / 1000} 秒（由房主設定）`);
+    }
+  }
+  const body = h('div', { class: 'form' }, revealField, h('label', { class: 'check' }, sound, h('span', {}, '開啟音效')), h('label', { class: 'check' }, motion, h('span', {}, '減少動畫')), h('p', { class: 'small muted' }, 'iPhone 需先點一下畫面才會播放音效；請確認手機未開啟靜音模式。'));
+  modal(reveal ? '遊戲設定' : '音效與動畫', body, [{ label: '完成', value: true, kind: 'primary' }]).then(() => {
     Store.setPrefs({ sound: sound.checked, reducedMotion: motion.checked });
     applyPrefs();
     if (sound.checked) play('click');
+    if (revealSel) {
+      const ms = Number(revealSel.value);
+      if (ms !== snapRevealMs(reveal.value)) reveal.onChange(ms);
+    }
   });
 }
 
@@ -416,7 +436,15 @@ function onlineGameActions(roomId) {
 async function onlineMenu(roomId, k, call, report) {
   const status = app.snap?.pub?.status;
   if (k === 'rules') return showRules();
-  if (k === 'settings') return showSettings();
+  if (k === 'settings') {
+    const snap = app.snap;
+    const value = snap?.pub?.settings?.revealMs ?? snap?.room?.settings?.revealMs;
+    return showSettings({
+      value,
+      canEdit: snap?.room?.hostId === app.net.uid,
+      onChange: (ms) => call('setRevealMs', { revealMs: ms }).then(() => toast(`翻牌展示時間改為 ${ms / 1000} 秒`, 'ok')).catch(report),
+    });
+  }
   if (k === 'leave') return leaveRoom(roomId);
   if (k === 'pause') return call('pause').catch(report);
   if (k === 'resume') return call('resume').catch(report);
@@ -493,7 +521,16 @@ function startOffline(opts) {
     onWinAction: (k) => (k === 'again' ? app.local.restart() : showHome()),
     onMenu: async (k) => {
       if (k === 'rules') return showRules();
-      if (k === 'settings') return showSettings();
+      if (k === 'settings') {
+        return showSettings({
+          value: app.local?.revealMs,
+          canEdit: true,
+          onChange: (ms) => {
+            app.local?.setRevealMs(ms);
+            toast(`翻牌展示時間改為 ${ms / 1000} 秒`, 'ok');
+          },
+        });
+      }
       if (k === 'restart' && (await confirmDialog('重新開局', '重新洗牌開始新的一局？', '重新開局'))) return app.local.restart();
       if (k === 'leave' && (await confirmDialog('離開練習', '單機練習不會儲存進度，確定離開？', '離開'))) return showHome();
     },

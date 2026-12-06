@@ -17,7 +17,15 @@ export const MAX_PLAYERS = 6;
 export const VALUES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 export const COPIES_PER_VALUE = 3;
 export const TOTAL_CARDS = VALUES.length * COPIES_PER_VALUE; // 36
-export const DEFAULT_REVEAL_MS = 2500;
+export const DEFAULT_REVEAL_MS = 3000;
+/** 翻牌結果展示時間可選的秒數（毫秒） */
+export const REVEAL_CHOICES = Object.freeze([2000, 3000, 5000, 7000, 10000]);
+/** 把任意數值對齊到最接近的可選展示時間 */
+export function snapRevealMs(ms) {
+  const n = Number(ms);
+  if (!Number.isFinite(n)) return DEFAULT_REVEAL_MS;
+  return REVEAL_CHOICES.reduce((best, c) => (Math.abs(c - n) < Math.abs(best - n) ? c : best), REVEAL_CHOICES[0]);
+}
 const MAX_PROCESSED_ACTIONS = 64;
 
 /** 一般模式發牌表：每人手牌數與桌面牌數 */
@@ -517,6 +525,17 @@ function moveCard(state, cardId, from, to) {
 // ---------------------------------------------------------------------------
 // 暫停 / 恢復 / 座位轉移
 // ---------------------------------------------------------------------------
+
+/** 遊戲中更改翻牌結果展示時間（從下一次翻牌開始生效） */
+export function setRevealMs(prevState, ms, { now = Date.now() } = {}) {
+  const v = snapRevealMs(ms);
+  if (prevState.settings.revealMs === v) return prevState;
+  const state = cloneState(prevState);
+  state.settings = { ...state.settings, revealMs: v };
+  state.version += 1;
+  state.updatedAt = now;
+  return state;
+}
 
 export function pauseGame(prevState, { reason = 'host', by = null, now = Date.now() } = {}) {
   if (prevState.status === 'finished' || prevState.status === 'paused') return prevState;

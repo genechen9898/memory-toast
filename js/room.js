@@ -1,7 +1,8 @@
 /**
  * 房間與大廳畫面：首頁、建立房間、等待室、單機練習設定。
  */
-import { h, AVATARS, avatarOf, cardFace, toast, toastArt } from './ui.js?v=781a152c3d';
+import { h, AVATARS, avatarOf, cardFace, toast, toastArt } from './ui.js?v=f89ac5f45d';
+import * as E from './game-engine.js?v=f89ac5f45d';
 
 export function logo() {
   const el = toastArt('back');
@@ -102,7 +103,7 @@ export function renderHome(root, opts) {
     h(
       'main',
       { class: 'home' },
-      h('header', { class: 'hero' }, logo(), h('h1', {}, '記憶烤吐司', h('small', {}, '記憶推理數字牌')), h('p', { class: 'muted' }, '3～6 人即時連線 · 免註冊 · 手機電腦都能玩')),
+      h('header', { class: 'hero' }, logo(), h('h1', {}, h('span', { class: 'hero-title' }, '記憶烤吐司'), h('small', {}, '記憶推理數字牌')), h('p', { class: 'muted' }, '3～6 人即時連線 · 免註冊 · 手機電腦都能玩')),
       opts.standalone
         ? h('div', { class: 'notice warn', role: 'note', id: 'standalone-notice' }, '這是離線預覽版（standalone.html），只能玩單機練習。多人連線請使用正式網站的 index.html。')
         : !configured
@@ -128,14 +129,14 @@ export function renderHome(root, opts) {
 
 /** 房間設定表單（建立房間與房主修改設定共用） */
 export function settingsForm(initial = {}) {
-  const s = { maxPlayers: 4, mode: 'standard', teamMode: false, turnTimeLimitSec: 0, soundEnabled: true, revealMs: 2500, ...initial };
+  const s = { maxPlayers: 4, mode: 'standard', teamMode: false, turnTimeLimitSec: 0, soundEnabled: true, revealMs: E.DEFAULT_REVEAL_MS, ...initial };
   const name = h('input', { id: 'room-name', type: 'text', maxlength: 20, placeholder: '例如：週五桌遊夜', value: initial.roomName || '' });
   const max = h('select', { id: 'max-players' }, [3, 4, 5, 6].map((n) => h('option', { value: n, selected: s.maxPlayers === n }, `${n} 人`)));
   const mode = h('select', { id: 'mode' }, h('option', { value: 'simple', selected: s.mode === 'simple' }, '簡易模式（任三組獲勝）'), h('option', { value: 'standard', selected: s.mode === 'standard' }, '標準模式（兩組連鎖獲勝）'));
   const team = h('input', { id: 'team-mode', type: 'checkbox', checked: s.teamMode });
   const limit = h('select', { id: 'time-limit' }, [[0, '不限時'], [30, '30 秒'], [60, '60 秒'], [90, '90 秒'], [120, '120 秒']].map(([v, l]) => h('option', { value: v, selected: s.turnTimeLimitSec === v }, l)));
   const sound = h('input', { id: 'room-sound', type: 'checkbox', checked: s.soundEnabled });
-  const reveal = h('select', { id: 'reveal-ms' }, [[1500, '1.5 秒'], [2500, '2.5 秒'], [3500, '3.5 秒'], [5000, '5 秒']].map(([v, l]) => h('option', { value: v, selected: s.revealMs === v }, l)));
+  const reveal = h('select', { id: 'reveal-ms' }, E.REVEAL_CHOICES.map((v) => h('option', { value: v, selected: E.snapRevealMs(s.revealMs) === v }, `${v / 1000} 秒`)));
   const teamHint = h('span', { class: 'field-hint' }, '團隊模式需要剛好 4 或 6 人');
   const syncTeam = () => {
     [...max.options].forEach((o) => (o.disabled = team.checked && !['4', '6'].includes(o.value)));
