@@ -1014,7 +1014,8 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
   height: 78px; border-radius: 13px; display: flex; align-items: center; justify-content: center; gap: 6px;
   background-color: #F6E7C8;
   background-image: radial-gradient(rgba(122, 74, 30, .09) 1px, transparent 1.4px); background-size: 9px 9px;
-  overflow: hidden; padding: 0 4px;
+  /* 不用 overflow:hidden：iPhone（Safari/Chrome/LINE）在圓角＋裁切的框裡，會把有陰影濾鏡的吐司 SVG 裁掉看不見 */
+  overflow: visible; padding: 0 4px;
 }
 .gd-fig .card { --card-w: 40px; flex: none; }
 .gd-fig .card.gd-sm { --card-w: 32px; }

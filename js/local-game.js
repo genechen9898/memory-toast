@@ -2,8 +2,8 @@
  * 單機練習模式控制器（完全離線，不使用 Firebase）。
  * 與多人模式共用同一個規則引擎；人類玩家與電腦玩家都只拿到自己的視角。
  */
-import * as E from './game-engine.js?v=30288f7da9';
-import { createBotMemory, observe, chooseAction, chooseSwap, cleanLevel } from './bot.js?v=30288f7da9';
+import * as E from './game-engine.js?v=ac0266e8f7';
+import { createBotMemory, observe, chooseAction, chooseSwap, cleanLevel } from './bot.js?v=ac0266e8f7';
 
 const BOT_NAMES = ['小橘', '阿灰', '咕咕', '熊熊', '兔兔'];
 const BOT_AVATARS = ['fox', 'cat', 'owl', 'bear', 'rabbit'];

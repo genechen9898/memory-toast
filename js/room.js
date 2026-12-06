@@ -1,9 +1,9 @@
 /**
  * 房間與大廳畫面：首頁、建立房間、等待室、單機練習設定。
  */
-import { h, AVATARS, avatarOf, cardFace, toast, toastArt } from './ui.js?v=30288f7da9';
-import * as E from './game-engine.js?v=30288f7da9';
-import { LEVELS, LEVEL_LABELS } from './bot.js?v=30288f7da9';
+import { h, AVATARS, avatarOf, cardFace, toast, toastArt } from './ui.js?v=ac0266e8f7';
+import * as E from './game-engine.js?v=ac0266e8f7';
+import { LEVELS, LEVEL_LABELS } from './bot.js?v=ac0266e8f7';
 
 export const ONLINE_BOT_NAMES = ['吐司機器人A', '吐司機器人B', '吐司機器人C', '吐司機器人D', '吐司機器人E'];
 
