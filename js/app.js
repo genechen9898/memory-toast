@@ -1,13 +1,13 @@
 /**
  * 主程式：畫面切換、多人連線流程、單機練習。
  */
-import * as Store from './storage.js?v=3c9406711b';
-import { installAudioUnlock, setSoundEnabled, play } from './audio.js?v=3c9406711b';
-import { h, toast, modal, confirmDialog, createGameView, rulesContent, avatarOf } from './ui.js?v=3c9406711b';
-import { renderHome, renderCreate, renderWaiting, renderOfflineSetup, settingsForm } from './room.js?v=3c9406711b';
-import { connect, isConfigured, newActionId } from './multiplayer.js?v=3c9406711b';
-import { getFirebaseSetup } from './firebase-config.js?v=3c9406711b';
-import { createLocalGame } from './local-game.js?v=3c9406711b';
+import * as Store from './storage.js?v=781a152c3d';
+import { installAudioUnlock, setSoundEnabled, play } from './audio.js?v=781a152c3d';
+import { h, toast, modal, confirmDialog, createGameView, rulesContent, avatarOf } from './ui.js?v=781a152c3d';
+import { renderHome, renderCreate, renderWaiting, renderOfflineSetup, settingsForm } from './room.js?v=781a152c3d';
+import { connect, isConfigured, newActionId } from './multiplayer.js?v=781a152c3d';
+import { getFirebaseSetup } from './firebase-config.js?v=781a152c3d';
+import { createLocalGame } from './local-game.js?v=781a152c3d';
 
 const root = document.getElementById('app');
 const app = {

@@ -2,7 +2,7 @@
  * 畫面、卡牌插畫與動畫。
  * 安全：所有使用者輸入（暱稱、房間名稱）一律以 textContent 寫入，不使用 innerHTML。
  */
-import { play } from './audio.js?v=3c9406711b';
+import { play } from './audio.js?v=781a152c3d';
 
 // ---------------------------------------------------------------------------
 // DOM 小工具
@@ -274,9 +274,13 @@ export function createGameView(root, actions) {
     // 3. 回合提示
     view.append(renderTurnBanner(model, { myTurn, locked, showing, nameOf, now }));
 
-    // 4. 桌面
+    // 4. 桌面：放在雙耳烤盤裡（烤盤底部接著本回合配對進度）
+    const griddle = h('div', { class: 'g-griddle' });
+    const pan = h('div', { class: 'griddle-pan' });
+    griddle.append(h('span', { class: 'griddle-handle left', 'aria-hidden': 'true' }), pan, h('span', { class: 'griddle-handle right', 'aria-hidden': 'true' }));
+    view.append(griddle);
     if (pub.table.length) {
-      view.append(
+      pan.append(
         h(
           'section',
           { class: `g-table cards-${pub.table.length}`, 'aria-label': '桌面卡牌' },
@@ -304,7 +308,7 @@ export function createGameView(root, actions) {
     }
 
     // 5. 本回合配對進度
-    view.append(renderProgress(pub, showing, nameOf, me));
+    pan.append(renderProgress(pub, showing, nameOf, me));
 
     // 6. 自己的手牌（手機版在標題列顯示自己的三明治）
     const myTrios = meP ? pub.trios[pub.teamMode ? meP.teamId : me] || [] : [];

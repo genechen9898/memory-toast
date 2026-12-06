@@ -1,7 +1,7 @@
 /**
  * 房間與大廳畫面：首頁、建立房間、等待室、單機練習設定。
  */
-import { h, AVATARS, avatarOf, cardFace, toast, toastArt } from './ui.js?v=3c9406711b';
+import { h, AVATARS, avatarOf, cardFace, toast, toastArt } from './ui.js?v=781a152c3d';
 
 export function logo() {
   const el = toastArt('back');
