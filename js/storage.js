@@ -8,7 +8,8 @@
  * 多人遊戲的存檔一律保存在後端（serverGameState / gameSaves）。
  */
 
-const KEY = 'trio.v1';
+const KEY = 'memory-toast.v1';
+const OLD_KEYS = ['trio.v1']; // 舊版名稱，讀到就搬過來後刪掉
 const MAX_RECENT = 5;
 
 const defaults = () => ({
@@ -21,7 +22,7 @@ const defaults = () => ({
 
 function safeStorage() {
   try {
-    const k = '__trio_test__';
+    const k = '__memory_toast_test__';
     localStorage.setItem(k, '1');
     localStorage.removeItem(k);
     return localStorage;
@@ -32,6 +33,19 @@ function safeStorage() {
   }
 }
 const store = safeStorage();
+for (const old of OLD_KEYS) {
+  const v = store.getItem(old);
+  if (v != null) {
+    if (store.getItem(KEY) == null) store.setItem(KEY, v);
+    store.removeItem(old);
+  }
+}
+
+/** 清除這台裝置上本遊戲的所有資料（暱稱、頭像、設定、最近房間） */
+export function clearAll() {
+  store.removeItem(KEY);
+  for (const old of OLD_KEYS) store.removeItem(old);
+}
 
 export function load() {
   try {

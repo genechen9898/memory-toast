@@ -20,11 +20,14 @@ function setup(env) {
   // 模擬器模式只在資料庫網址是本機時才允許，避免正式環境被誤設為接受未簽章 token
   const emulator = env.EMULATOR === 'true' && isLocalDb;
   if (!emulator && !env.FIREBASE_SERVICE_ACCOUNT) throw new Error('缺少 FIREBASE_SERVICE_ACCOUNT secret');
-  const db = createRtdb({ databaseUrl: env.DATABASE_URL, emulator, serviceAccount: emulator ? null : JSON.parse(env.FIREBASE_SERVICE_ACCOUNT) });
+  const serviceAccount = emulator ? null : JSON.parse(env.FIREBASE_SERVICE_ACCOUNT);
+  const db = createRtdb({ databaseUrl: env.DATABASE_URL, emulator, serviceAccount });
   const backend = createBackend(db, {
     retentionDays: Number(env.ROOM_RETENTION_DAYS || 7),
     hostGraceMs: Number(env.HOST_GRACE_MS || 60000),
     rateLimitIp: env.RATE_LIMIT_IP !== 'false',
+    // IP 只以「加密鹽＋當天日期」雜湊後暫存（防濫用用），無法反推原本的 IP，也無法跨天追蹤
+    ipSalt: env.IP_HASH_SALT || serviceAccount?.private_key || 'emulator-only',
   });
   return { backend, emulator };
 }

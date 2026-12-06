@@ -77,7 +77,15 @@ test('規則與音效設定：可開啟，設定只存非敏感資料', async ({
   await page.locator('#pref-motion').check();
   await page.getByRole('button', { name: '完成' }).click();
   await expect(page.locator('html')).toHaveClass(/reduce-motion/);
-  const stored = await page.evaluate(() => localStorage.getItem('trio.v1'));
+  const stored = await page.evaluate(() => localStorage.getItem('memory-toast.v1'));
   expect(JSON.parse(stored)).toMatchObject({ reducedMotion: true });
   expect(stored).not.toMatch(/"cards"|"hand"|"value"/);
+
+  // 隱私與安全說明：可開啟，並能清除這台裝置的資料
+  await page.getByRole('button', { name: '🔒 隱私與安全說明' }).click();
+  await expect(page.getByRole('dialog', { name: '隱私與安全說明' })).toContainText('沒有廣告、沒有分析追蹤工具');
+  await page.getByRole('button', { name: '清除這台裝置的資料' }).click();
+  await page.getByRole('button', { name: '清除', exact: true }).click();
+  await expect(page.getByText('已清除這台裝置的資料')).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('memory-toast.v1'))).toBeNull();
 });

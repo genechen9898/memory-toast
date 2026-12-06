@@ -1,14 +1,14 @@
 /**
  * 主程式：畫面切換、多人連線流程、單機練習。
  */
-import * as Store from './storage.js?v=25d745cbf2';
-import { installAudioUnlock, setSoundEnabled, play } from './audio.js?v=25d745cbf2';
-import { h, toast, modal, confirmDialog, createGameView, rulesContent, avatarOf } from './ui.js?v=25d745cbf2';
-import { renderHome, renderCreate, renderWaiting, renderOfflineSetup, settingsForm } from './room.js?v=25d745cbf2';
-import { connect, isConfigured, newActionId } from './multiplayer.js?v=25d745cbf2';
-import { getFirebaseSetup } from './firebase-config.js?v=25d745cbf2';
-import { createLocalGame } from './local-game.js?v=25d745cbf2';
-import { REVEAL_CHOICES, snapRevealMs } from './game-engine.js?v=25d745cbf2';
+import * as Store from './storage.js?v=e682e9ddb2';
+import { installAudioUnlock, setSoundEnabled, play } from './audio.js?v=e682e9ddb2';
+import { h, toast, modal, confirmDialog, createGameView, rulesContent, avatarOf } from './ui.js?v=e682e9ddb2';
+import { renderHome, renderCreate, renderWaiting, renderOfflineSetup, settingsForm } from './room.js?v=e682e9ddb2';
+import { connect, isConfigured, newActionId } from './multiplayer.js?v=e682e9ddb2';
+import { getFirebaseSetup } from './firebase-config.js?v=e682e9ddb2';
+import { createLocalGame } from './local-game.js?v=e682e9ddb2';
+import { REVEAL_CHOICES, snapRevealMs } from './game-engine.js?v=e682e9ddb2';
 
 const root = document.getElementById('app');
 const app = {
@@ -98,8 +98,40 @@ function showHome() {
     onOffline: showOfflineSetup,
     onRules: showRules,
     onSettings: () => showSettings(),
+    onPrivacy: showPrivacy,
   });
   window.scrollTo(0, 0);
+}
+
+function showPrivacy() {
+  const li = (t) => h('li', {}, t);
+  const body = h(
+    'div',
+    { class: 'rules privacy' },
+    h('p', {}, '記憶烤吐司是免費、無廣告的小遊戲。我們只保存「讓遊戲能玩」所需要的最少資料。'),
+    h('h3', {}, '我們會保存的資料'),
+    h('ul', {}, li('你自己輸入的暱稱和選的頭像（只有同房間的玩家看得到）'), li('一組隨機的匿名玩家編號（不需要信箱、電話或任何帳號）'), li('房間設定與遊戲進度')),
+    h('h3', {}, '保存多久'),
+    h('ul', {}, li('房間最後一次有人玩之後滿 7 天，房間、玩家名單、遊戲進度與存檔都會自動刪除'), li('防濫用用的計數紀錄每天清除一次')),
+    h('h3', {}, '我們不會做的事'),
+    h('ul', {}, li('沒有廣告、沒有分析追蹤工具、不使用 Cookie'), li('不讀取你的位置、相機、麥克風、通訊錄或剪貼簿'), li('不保存你的 IP 位址：只在防止大量呼叫時，把 IP 加上秘密鹽與當天日期做成無法還原的雜湊，暫存後每天清除'), li('不販售、不分享任何資料給第三方')),
+    h('h3', {}, '用到的外部服務'),
+    h('ul', {}, li('Google Firebase：匿名登入與即時同步遊戲狀態'), li('Cloudflare Workers：判定遊戲規則的後端（防作弊）'), li('GitHub Pages：放置網頁')),
+    h('h3', {}, '這台裝置上的資料'),
+    h('p', {}, '暱稱、頭像、音效設定和「最近加入的房間」存在你的瀏覽器裡（LocalStorage），可以隨時清除。'),
+  );
+  modal('隱私與安全說明', body, [
+    { label: '清除這台裝置的資料', value: 'clear', kind: 'ghost' },
+    { label: '我知道了', value: true, kind: 'primary' },
+  ]).then(async (v) => {
+    if (v !== 'clear') return;
+    if (!(await confirmDialog('清除本機資料', '會清除這台裝置上的暱稱、頭像、設定與最近房間紀錄（不影響正在進行的線上遊戲）。確定嗎？', '清除'))) return;
+    Store.clearAll();
+    toast('已清除這台裝置的資料', 'ok');
+    showHome();
+  });
+  requestAnimationFrame(() => document.querySelector('.modal')?.scrollTo(0, 0));
+  setTimeout(() => document.querySelector('.modal')?.scrollTo(0, 0), 60);
 }
 
 function showRules() {

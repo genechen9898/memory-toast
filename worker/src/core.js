@@ -142,7 +142,11 @@ export function createBackend(db, config) {
   }
   async function limiterKeys(ctx) {
     const keys = [`u_${ctx.uid}`];
-    if (ctx.ip && CONFIG.rateLimitIp) keys.push(`ip_${(await sha256(ctx.ip)).slice(0, 24)}`);
+    if (ctx.ip && CONFIG.rateLimitIp) {
+      // 不存原始 IP：加上伺服器秘密鹽與當天日期再雜湊（每天自動換一次，且每天清除）
+      const day = new Date().toISOString().slice(0, 10);
+      keys.push(`ip_${(await sha256(`${CONFIG.ipSalt || ''}|${day}|${ctx.ip}`)).slice(0, 24)}`);
+    }
     return keys;
   }
 

@@ -1077,6 +1077,26 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
 .gd-fig.trio { gap: 2px; }
 .gd-fig.trio .card.gd-xs { --card-w: 24px; margin: 0 1px; }
 
+/* 隱私與安全說明 */
+.btn.link.privacy-link { display: block; margin: 10px auto 0; background: none; border: 0; color: #8C5832; font-size: .9rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 6px 10px; }
+.rules.privacy h3 { margin: 14px 0 6px; }
+.rules.privacy ul { margin: 0; padding-left: 1.2em; }
+.rules.privacy li { margin: 3px 0; }
+
+/* 三明治：明確給高度（不只靠 aspect-ratio），舊版手機瀏覽器才不會變成 0 高看不見；也不被擠扁 */
+.sandwich { height: 64px; flex: none; }
+.sandwich.small { height: 30px; }
+.made-sandwich .sandwich { height: 104px; }
+.gd-fig .sandwich.small { height: 40px; }
+@media (max-width: 719px) {
+  .made-sandwich .sandwich { height: 64px; }
+  .opp-trios .sandwich.small { height: 22px; }
+  .hand-trios .sandwich.small { height: 26px; }
+}
+.gd-fig.trio .sandwich.small { width: 32px; height: 32px; }
+.gd-fig.trio .sandwich.small .sandwich-num { font-size: 9px; }
+.gd-fig.trio .card.gd-xs { --card-w: 21px; margin: 0; }
+
 </style>
 </head>
 <body>
@@ -1090,7 +1110,8 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
   globalThis.TRIO_STANDALONE = true;
 
   // js/storage.js
-  var KEY = "trio.v1";
+  var KEY = "memory-toast.v1";
+  var OLD_KEYS = ["trio.v1"];
   var MAX_RECENT = 5;
   var defaults = () => ({
     nickname: "",
@@ -1101,7 +1122,7 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
   });
   function safeStorage() {
     try {
-      const k = "__trio_test__";
+      const k = "__memory_toast_test__";
       localStorage.setItem(k, "1");
       localStorage.removeItem(k);
       return localStorage;
@@ -1111,6 +1132,17 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
     }
   }
   var store = safeStorage();
+  for (const old of OLD_KEYS) {
+    const v = store.getItem(old);
+    if (v != null) {
+      if (store.getItem(KEY) == null) store.setItem(KEY, v);
+      store.removeItem(old);
+    }
+  }
+  function clearAll() {
+    store.removeItem(KEY);
+    for (const old of OLD_KEYS) store.removeItem(old);
+  }
   function load() {
     try {
       const raw = JSON.parse(store.getItem(KEY) || "{}");
@@ -2459,7 +2491,8 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
             save2();
             opts.onOffline();
           } }, "\u{1F916} \u55AE\u6A5F\u7DF4\u7FD2\uFF08\u96E2\u7DDA\uFF09"),
-          h("div", { class: "row" }, h("button", { class: "btn ghost", onclick: opts.onRules }, "\u{1F4D6} \u904A\u6232\u898F\u5247"), h("button", { class: "btn ghost", onclick: opts.onSettings }, "\u{1F50A} \u97F3\u6548\u8207\u52D5\u756B"))
+          h("div", { class: "row" }, h("button", { class: "btn ghost", onclick: opts.onRules }, "\u{1F4D6} \u904A\u6232\u898F\u5247"), h("button", { class: "btn ghost", onclick: opts.onSettings }, "\u{1F50A} \u97F3\u6548\u8207\u52D5\u756B")),
+          h("button", { class: "btn link privacy-link", onclick: opts.onPrivacy }, "\u{1F512} \u96B1\u79C1\u8207\u5B89\u5168\u8AAA\u660E")
         ),
         roomParam ? null : joinBlock,
         recentBlock
@@ -2611,8 +2644,7 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
     projectId: "memory-toast-763ce",
     storageBucket: "memory-toast-763ce.firebasestorage.app",
     messagingSenderId: "487636370544",
-    appId: "1:487636370544:web:f687faca21f386c4e260b5",
-    measurementId: "G-VPJ37X6MWW"
+    appId: "1:487636370544:web:f687faca21f386c4e260b5"
   };
   var PRODUCTION_API_URL = "https://memory-toast-api.genechen9898.workers.dev";
   var EMULATOR_CONFIG = {
@@ -3123,9 +3155,40 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
       onRecover: recoverWithCode,
       onOffline: showOfflineSetup,
       onRules: showRules,
-      onSettings: () => showSettings()
+      onSettings: () => showSettings(),
+      onPrivacy: showPrivacy
     });
     window.scrollTo(0, 0);
+  }
+  function showPrivacy() {
+    const li = (t) => h("li", {}, t);
+    const body = h(
+      "div",
+      { class: "rules privacy" },
+      h("p", {}, "\u8A18\u61B6\u70E4\u5410\u53F8\u662F\u514D\u8CBB\u3001\u7121\u5EE3\u544A\u7684\u5C0F\u904A\u6232\u3002\u6211\u5011\u53EA\u4FDD\u5B58\u300C\u8B93\u904A\u6232\u80FD\u73A9\u300D\u6240\u9700\u8981\u7684\u6700\u5C11\u8CC7\u6599\u3002"),
+      h("h3", {}, "\u6211\u5011\u6703\u4FDD\u5B58\u7684\u8CC7\u6599"),
+      h("ul", {}, li("\u4F60\u81EA\u5DF1\u8F38\u5165\u7684\u66B1\u7A31\u548C\u9078\u7684\u982D\u50CF\uFF08\u53EA\u6709\u540C\u623F\u9593\u7684\u73A9\u5BB6\u770B\u5F97\u5230\uFF09"), li("\u4E00\u7D44\u96A8\u6A5F\u7684\u533F\u540D\u73A9\u5BB6\u7DE8\u865F\uFF08\u4E0D\u9700\u8981\u4FE1\u7BB1\u3001\u96FB\u8A71\u6216\u4EFB\u4F55\u5E33\u865F\uFF09"), li("\u623F\u9593\u8A2D\u5B9A\u8207\u904A\u6232\u9032\u5EA6")),
+      h("h3", {}, "\u4FDD\u5B58\u591A\u4E45"),
+      h("ul", {}, li("\u623F\u9593\u6700\u5F8C\u4E00\u6B21\u6709\u4EBA\u73A9\u4E4B\u5F8C\u6EFF 7 \u5929\uFF0C\u623F\u9593\u3001\u73A9\u5BB6\u540D\u55AE\u3001\u904A\u6232\u9032\u5EA6\u8207\u5B58\u6A94\u90FD\u6703\u81EA\u52D5\u522A\u9664"), li("\u9632\u6FEB\u7528\u7528\u7684\u8A08\u6578\u7D00\u9304\u6BCF\u5929\u6E05\u9664\u4E00\u6B21")),
+      h("h3", {}, "\u6211\u5011\u4E0D\u6703\u505A\u7684\u4E8B"),
+      h("ul", {}, li("\u6C92\u6709\u5EE3\u544A\u3001\u6C92\u6709\u5206\u6790\u8FFD\u8E64\u5DE5\u5177\u3001\u4E0D\u4F7F\u7528 Cookie"), li("\u4E0D\u8B80\u53D6\u4F60\u7684\u4F4D\u7F6E\u3001\u76F8\u6A5F\u3001\u9EA5\u514B\u98A8\u3001\u901A\u8A0A\u9304\u6216\u526A\u8CBC\u7C3F"), li("\u4E0D\u4FDD\u5B58\u4F60\u7684 IP \u4F4D\u5740\uFF1A\u53EA\u5728\u9632\u6B62\u5927\u91CF\u547C\u53EB\u6642\uFF0C\u628A IP \u52A0\u4E0A\u79D8\u5BC6\u9E7D\u8207\u7576\u5929\u65E5\u671F\u505A\u6210\u7121\u6CD5\u9084\u539F\u7684\u96DC\u6E4A\uFF0C\u66AB\u5B58\u5F8C\u6BCF\u5929\u6E05\u9664"), li("\u4E0D\u8CA9\u552E\u3001\u4E0D\u5206\u4EAB\u4EFB\u4F55\u8CC7\u6599\u7D66\u7B2C\u4E09\u65B9")),
+      h("h3", {}, "\u7528\u5230\u7684\u5916\u90E8\u670D\u52D9"),
+      h("ul", {}, li("Google Firebase\uFF1A\u533F\u540D\u767B\u5165\u8207\u5373\u6642\u540C\u6B65\u904A\u6232\u72C0\u614B"), li("Cloudflare Workers\uFF1A\u5224\u5B9A\u904A\u6232\u898F\u5247\u7684\u5F8C\u7AEF\uFF08\u9632\u4F5C\u5F0A\uFF09"), li("GitHub Pages\uFF1A\u653E\u7F6E\u7DB2\u9801")),
+      h("h3", {}, "\u9019\u53F0\u88DD\u7F6E\u4E0A\u7684\u8CC7\u6599"),
+      h("p", {}, "\u66B1\u7A31\u3001\u982D\u50CF\u3001\u97F3\u6548\u8A2D\u5B9A\u548C\u300C\u6700\u8FD1\u52A0\u5165\u7684\u623F\u9593\u300D\u5B58\u5728\u4F60\u7684\u700F\u89BD\u5668\u88E1\uFF08LocalStorage\uFF09\uFF0C\u53EF\u4EE5\u96A8\u6642\u6E05\u9664\u3002")
+    );
+    modal("\u96B1\u79C1\u8207\u5B89\u5168\u8AAA\u660E", body, [
+      { label: "\u6E05\u9664\u9019\u53F0\u88DD\u7F6E\u7684\u8CC7\u6599", value: "clear", kind: "ghost" },
+      { label: "\u6211\u77E5\u9053\u4E86", value: true, kind: "primary" }
+    ]).then(async (v) => {
+      if (v !== "clear") return;
+      if (!await confirmDialog("\u6E05\u9664\u672C\u6A5F\u8CC7\u6599", "\u6703\u6E05\u9664\u9019\u53F0\u88DD\u7F6E\u4E0A\u7684\u66B1\u7A31\u3001\u982D\u50CF\u3001\u8A2D\u5B9A\u8207\u6700\u8FD1\u623F\u9593\u7D00\u9304\uFF08\u4E0D\u5F71\u97FF\u6B63\u5728\u9032\u884C\u7684\u7DDA\u4E0A\u904A\u6232\uFF09\u3002\u78BA\u5B9A\u55CE\uFF1F", "\u6E05\u9664")) return;
+      clearAll();
+      toast("\u5DF2\u6E05\u9664\u9019\u53F0\u88DD\u7F6E\u7684\u8CC7\u6599", "ok");
+      showHome();
+    });
+    requestAnimationFrame(() => document.querySelector(".modal")?.scrollTo(0, 0));
+    setTimeout(() => document.querySelector(".modal")?.scrollTo(0, 0), 60);
   }
   function showRules() {
     modal("\u904A\u6232\u898F\u5247", rulesContent(), [{ label: "\u6211\u77E5\u9053\u4E86", value: true, kind: "primary" }]);

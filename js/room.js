@@ -1,8 +1,8 @@
 /**
  * 房間與大廳畫面：首頁、建立房間、等待室、單機練習設定。
  */
-import { h, AVATARS, avatarOf, cardFace, toast, toastArt } from './ui.js?v=25d745cbf2';
-import * as E from './game-engine.js?v=25d745cbf2';
+import { h, AVATARS, avatarOf, cardFace, toast, toastArt } from './ui.js?v=e682e9ddb2';
+import * as E from './game-engine.js?v=e682e9ddb2';
 
 export function logo() {
   const el = toastArt('back');
@@ -119,6 +119,7 @@ export function renderHome(root, opts) {
         h('button', { class: 'btn primary block', id: 'btn-create', disabled: !configured, onclick: () => { if (getNick()) { save(); opts.onCreate(); } } }, '＋ 建立房間'),
         h('button', { class: 'btn block', id: 'btn-offline', onclick: () => { save(); opts.onOffline(); } }, '🤖 單機練習（離線）'),
         h('div', { class: 'row' }, h('button', { class: 'btn ghost', onclick: opts.onRules }, '📖 遊戲規則'), h('button', { class: 'btn ghost', onclick: opts.onSettings }, '🔊 音效與動畫')),
+        h('button', { class: 'btn link privacy-link', onclick: opts.onPrivacy }, '🔒 隱私與安全說明'),
       ),
       roomParam ? null : joinBlock,
       recentBlock,

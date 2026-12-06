@@ -18,8 +18,7 @@ export const PRODUCTION_CONFIG = {
   projectId: "memory-toast-763ce",
   storageBucket: "memory-toast-763ce.firebasestorage.app",
   messagingSenderId: "487636370544",
-  appId: "1:487636370544:web:f687faca21f386c4e260b5",
-  measurementId: "G-VPJ37X6MWW"
+  appId: "1:487636370544:web:f687faca21f386c4e260b5"
 };
 
 /** 可信任後端（Cloudflare Worker）網址：部署後填入，例如 https://memory-toast-api.<你的子網域>.workers.dev */
